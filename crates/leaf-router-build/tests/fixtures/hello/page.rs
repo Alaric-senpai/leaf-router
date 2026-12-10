@@ -1,1 +1,1 @@
-// fixture stub: scanner checks existence only
+// Fixture page for scanner tests.

@@ -1,4 +1,4 @@
-//! Phase 1 core API tests: Location, SearchParams, History, Nav, Router.
+//! Core API tests: Location, SearchParams, History, Nav, Router.
 
 use leaf_router::{
     GuardDecision, History, Location, Nav, ParamMap, ParamValue, Route, Router, SearchParams,

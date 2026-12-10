@@ -1,1 +1,1 @@
-// Nested page stub.
+// Nested fixture page.

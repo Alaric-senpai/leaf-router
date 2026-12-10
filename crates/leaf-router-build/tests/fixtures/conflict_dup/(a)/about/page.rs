@@ -1,1 +1,1 @@
-// fixture stub
+// Fixture page for scanner tests.

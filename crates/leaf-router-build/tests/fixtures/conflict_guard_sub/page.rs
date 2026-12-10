@@ -1,1 +1,1 @@
-// Root page stub.
+// Root fixture page.

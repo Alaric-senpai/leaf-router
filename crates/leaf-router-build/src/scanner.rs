@@ -99,7 +99,7 @@ pub struct RouteTree {
     pub not_found: Option<PathBuf>,
     /// Root `guard.rs`, if present.
     pub guard: Option<PathBuf>,
-    /// Root `TITLE`? Reserved; always empty in Phase 1.
+    /// Root page title. Reserved for future use; currently always `None`.
     pub root_title: Option<String>,
     /// Every file seen (for `cargo:rerun-if-changed`).
     pub files: Vec<PathBuf>,
