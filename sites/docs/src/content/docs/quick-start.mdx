@@ -1,15 +1,195 @@
 ---
 title: Quick start
-description: "Create a routed CPUI app in five minutes, by CLI or by hand."
+description: "Build your first routed CPUI app step by step: home, about, a user page, and a not-found page."
 ---
 
 import { Code } from '@astrojs/starlight/components';
 import appWiring from '../snippets/app-wiring.rs?raw';
 
-Create the routes directory and a build script that generates the route table:
+By the end of this page you will have a small CPUI app with four screens —
+home, about, a user profile page, and a not-found page — navigated with
+typed links. No prior Leaf Router knowledge assumed.
+
+## Before you begin
+
+- Rust (stable) installed. The adapter needs Rust 1.89 or newer; see
+  [Installation](/installation/) for the full requirements.
+- Basic familiarity with CPUI: an `App` whose `ui` function draws widgets.
+  If CPUI is new to you, [cpui.io](https://cpui.io) has a quick start.
+
+## Step 1: Create the project
+
+The fastest way is the scaffolding command:
+
+```bash
+cargo leaf new my-app
+cd my-app
+```
+
+That creates a complete app — manifest, build script, routes, and a minimal
+`main.rs`. The rest of this page builds the same app by hand, so you can see
+every moving part. If you prefer to learn by doing, use the CLI result and
+skim the steps.
+
+With plain Cargo instead:
+
+```bash
+cargo new my-app
+cd my-app
+```
+
+## Step 2: Add the dependencies
+
+In `Cargo.toml`:
+
+```toml
+[dependencies]
+leaf-router = "0.1"
+leaf-router-cpui = "0.1"
+cpui = ">=0.1.3"
+
+[build-dependencies]
+leaf-router-build = "0.1"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+```
+
+Three things to notice:
+
+- `leaf-router` is the framework-free core: history, locations, search
+  params, and the `Route` trait. It has no dependencies.
+- `leaf-router-cpui` is the adapter: the `Link` widget, hooks, and the small
+  compatibility layer that lets the router work with every CPUI version from
+  0.1.3 upward. Your app depends on CPUI directly, and CPUI types are named
+  from your own dependency.
+- `leaf-router-build` is only a build dependency. Its code runs while your
+  app compiles, never at runtime.
+
+The release profile is the one CPUI recommends; it also means no
+`catch_unwind`, which is why the router never relies on panic-based error
+boundaries.
+
+## Step 3: Create the routes
+
+Everything routable lives under `src/routes/`. Start with this tree:
+
+```text
+src/routes/
+├── layout.rs
+├── page.rs
+├── not_found.rs
+└── about/
+    └── page.rs
+```
+
+### The home page — `src/routes/page.rs`
+
+A folder with a `page.rs` becomes the page for that folder's URL. The file
+must export a `page` function with this signature:
 
 ```rust
-// build.rs
+use super::Params;
+
+pub fn page(
+    _app: &mut crate::AppState,
+    ui: &mut cpui::Ui<'_>,
+    _nav: &leaf_router::Nav,
+    _params: &Params<'_>,
+) {
+    ui.column().children(|ui| {
+        ui.heading("Home");
+        ui.text("Welcome to my app.");
+    });
+}
+```
+
+Read it piece by piece:
+
+- `app` is your application state, created in `main.rs`. Pages that do not
+  need it name it `_app`.
+- `ui` is the CPUI interface for this frame. Draw widgets with it as usual.
+- `nav` queues navigation intents (covered in [Navigation](/concepts/navigation/)).
+- `params` holds this route's URL parameters. The home route has none, but
+  every page receives the type.
+- `use super::Params;` imports the generated parameters type for this route.
+  The generator places your file inside a wrapper module that defines it.
+
+### A shared layout — `src/routes/layout.rs`
+
+A `layout.rs` wraps the page in its folder and every page below it. It stays
+mounted while you navigate between those pages:
+
+```rust
+use super::Params;
+
+pub fn layout(
+    _app: &mut crate::AppState,
+    ui: &mut cpui::Ui<'_>,
+    _nav: &leaf_router::Nav,
+    _params: &Params<'_>,
+    children: &mut dyn FnMut(&mut crate::AppState, &mut cpui::Ui<'_>, &leaf_router::Nav),
+) {
+    ui.column().children(|ui| {
+        ui.heading("My App");
+        children(_app, ui, _nav);
+    });
+}
+```
+
+The root layout appears on every screen. Nested layouts are covered in
+[Layouts](/concepts/layouts/).
+
+### The about page — `src/routes/about/page.rs`
+
+Same shape, one folder deeper, so its URL is `/about`:
+
+```rust
+use super::Params;
+
+pub fn page(
+    _app: &mut crate::AppState,
+    ui: &mut cpui::Ui<'_>,
+    _nav: &leaf_router::Nav,
+    _params: &Params<'_>,
+) {
+    ui.column().children(|ui| {
+        ui.heading("About");
+        ui.text("This page lives at /about.");
+    });
+}
+```
+
+### The not-found page — `src/routes/not_found.rs`
+
+One `not_found.rs` at the routes root handles every unmatched URL:
+
+```rust
+use super::Params;
+
+pub fn not_found(
+    _app: &mut crate::AppState,
+    ui: &mut cpui::Ui<'_>,
+    _nav: &leaf_router::Nav,
+    _params: &Params<'_>,
+) {
+    ui.column().children(|ui| {
+        ui.heading("Not Found");
+        ui.text("There is no page at this address.");
+    });
+}
+```
+
+## Step 4: Generate the route table
+
+Create `build.rs` in the app root. It scans the routes directory and writes
+the generated `Route` enum, its `parse`/`path` implementations, and the
+`render` function into your build output:
+
+```rust
 fn main() {
     leaf_router_build::Builder::new()
         .routes_dir("src/routes")
@@ -19,11 +199,45 @@ fn main() {
 }
 ```
 
-Add the core and adapter crates, plus the build dependency. In your application crate, include the generated code and render the current route each frame. The following is the frame wiring from the hello example:
+`state_type` names the app-state type your page functions receive. If two
+pages would claim the same URL, or a folder name is malformed, the build
+fails here with a message naming both files — before your app ever runs.
+
+## Step 5: Wire up `main.rs`
+
+Your app owns three things: its state, the router, and a navigation queue.
+The following is the frame wiring from the hello example:
 
 <Code code={appWiring} lang="rust" />
 
-A page is a `page.rs` file exporting a `page` function. For a dynamic segment such as `src/routes/users/[id]/page.rs`, the generated parameters type exposes the value:
+What happens each frame, in order:
+
+1. A fresh navigation queue (`Nav`) is created for this frame.
+2. `with_scope` installs the current route and queue for the duration of
+   rendering, so hooks and `Link` can find them. See [Hooks](/concepts/hooks/).
+3. `render` draws the current route, layouts first, inside its own widget
+   key so focus and scroll do not leak between pages.
+4. `apply_without_guard` applies the queued intent — if a link was clicked,
+   the route changes and history updates. Applying is idempotent, which
+   matters because CPUI may build a frame twice.
+
+`Router::from_path("/")` starts the app at the home page. To start
+elsewhere (command-line arguments, a deep link), pass any path string.
+
+## Step 6: Run it
+
+```bash
+cargo run
+```
+
+You should see the home page inside the "My App" layout. There is nowhere
+to click yet — that is the next step.
+
+## Step 7: Add a dynamic page and a link
+
+Create `src/routes/users/[id]/page.rs`. The brackets make `id` a dynamic
+segment: one page serves every `/users/<anything>` URL, and the generated
+`Params` exposes the captured value as `params.id`:
 
 ```rust
 use super::Params;
@@ -34,9 +248,41 @@ pub fn page(
     _nav: &leaf_router::Nav,
     params: &Params<'_>,
 ) {
-    ui.heading("User");
-    ui.text(format_args!("This is user {}.", params.id));
+    ui.column().children(|ui| {
+        ui.heading("User");
+        ui.text(format_args!("This is user {}.", params.id));
+    });
 }
 ```
 
-Navigation is queued as an intent and applied once after rendering, so calling navigation helpers during a frame is safe in CPUI's immediate-mode model. See [Navigation](/concepts/navigation/).
+Now link to it from the home page with the `Link` widget. `Route::UsersId`
+is generated from the folder path; the string `"42"` fills the `id` field:
+
+```rust
+ui.add(leaf_router_cpui::Link::new("Open user 42", crate::Route::UsersId {
+    id: "42".to_owned(),
+}));
+```
+
+Rebuild and run: the link navigates to `/users/42`, the layout stays on
+screen, and the page shows the captured id. Typing any other id into a
+`nav.push_path("/users/ada")` call does the same thing without the enum.
+
+## What you have built
+
+- A typed `Route` enum generated from your folders, with `parse`, `path`,
+  and `href` for free.
+- Pages and layouts as plain functions that receive your state, a `Ui`, a
+  navigation queue, and their parameters.
+- Navigation that is queued during rendering and applied once afterward —
+  the pattern everything else in this documentation builds on.
+
+## Next steps
+
+- [File-based routing](/concepts/file-based-routing/) — groups, private
+  folders, catch-alls, and every folder convention explained.
+- [Navigation](/concepts/navigation/) — push, replace, back/forward, and the
+  `Link` widget in depth.
+- [Hooks](/concepts/hooks/) — read the current route from any widget.
+- [The immediate-mode model](/concepts/immediate-mode/) — why frames may be
+  built twice, and why the router never requests repaints.

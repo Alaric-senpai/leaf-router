@@ -4,12 +4,92 @@ description: "What Leaf Router is, what it is not, and who it is for."
 ---
 import helloHome from '../../assets/generated/hello-home.png';
 
-Leaf Router is a file-based router for CPUI applications, modeled on the Next.js App Router. The folder tree under your routes directory becomes the route table: each `page.rs` makes its folder a reachable URL, each `layout.rs` wraps the pages beneath it, and the generated `Route` type gives you typed navigation with owned parameters.
+Leaf Router is a file-based router for [CPUI](https://cpui.io) applications,
+modeled on the Next.js App Router. If you have used file-based routing on the
+web, the idea will feel familiar: the folder tree in your project **is** the
+route table. Each folder that contains a `page.rs` file is a screen your app
+can show, and the folder's path is that screen's URL.
 
-<img src={helloHome.src} alt="The hello example home page, with a heading, a text field, and links to the About and Docs pages." />
+<img class="screenshot-frame" src={helloHome.src} alt="The hello example home page, with a heading, a text field, and links to the About and Docs pages." />
 
-The router is a routing layer, not an application framework. It manages history, the current location, search parameters, and navigation intents. Your application state remains yours: page and layout functions receive your state type by mutable reference and render into the CPUI `Ui`.
+That screenshot comes from the included hello example: a home page, an About
+page, user pages, and docs pages — each one a small file in its own folder.
 
-Routes are resolved at compile time. A build script scans the routes directory and generates a `Route` enum with parsing, path building, and rendering. At runtime the router reads no files, which keeps single-executable packaging intact.
+## The idea in one minute
 
-See [Quick start](/quick-start/) for a complete minimal application, or [File-based routing](/concepts/file-based-routing/) for the folder conventions.
+Create this folder tree under `src/routes/`:
+
+```text
+src/routes/
+├── page.rs               →  /
+├── about/
+│   └── page.rs           →  /about
+├── users/
+│   └── [id]/
+│       └── page.rs       →  /users/42, /users/ada, …
+└── not_found.rs          →  anything else
+```
+
+A build script scans that tree once and generates a typed `Route` enum: one
+variant per page, with owned parameters for dynamic segments. Your app then
+asks the router to render the current route, and navigation — links, buttons,
+the back button — flows through a small, predictable API. You can read the
+full convention table in [File-based routing](/concepts/file-based-routing/).
+
+## What you get
+
+- **Typed routes.** Navigation targets are enum variants, not strings you
+  have to spell correctly. The compiler catches mistakes.
+- **Parameters.** Dynamic (`[id]`) and catch-all (`[...rest]`) segments become
+  fields on the generated `Params` type each page receives.
+- **Layouts that persist.** A `layout.rs` wraps every page below it and stays
+  mounted while you move between those pages, keeping its state alive.
+- **History.** Push, replace, back, and forward — with a configurable history
+  cap and optional persistence between runs.
+- **A `Link` widget.** Looks like a theme link, queues navigation when
+  clicked, and can highlight itself on the current route.
+- **Hooks.** Small functions any widget can call during rendering to read the
+  pathname, parameters, search params, or navigation state.
+- **Guards and titles.** Optionally redirect before a navigation completes,
+  and let each page set the window title.
+- **Search params and scroll restoration.** Query strings with repeated keys,
+  and per-history-entry scroll positions restored on back and forward.
+- **Multiple windows.** One router per window, with graceful fallback where
+  only a single window is allowed.
+- **A CLI.** `cargo leaf new`, `add`, `routes`, `check`, and `dev` scaffold
+  projects and pages.
+
+## What it is not
+
+Leaf Router is a routing layer, not an application framework. Deliberately:
+
+- **Your state stays yours.** Page and layout functions receive your state
+  type by mutable reference. The router never stores your application state;
+  it only tracks navigation and the values you explicitly keep in route or
+  layout state.
+- **No data loading layer.** There are no loaders, no async runtime, and no
+  suspense. Fetch your data in your app code, as you would without a router.
+- **No theming or app shell.** Colors, fonts, and window management belong to
+  CPUI and your app.
+- **No server anything.** No HTTP, no server rendering, no API routes. Routes
+  are resolved at compile time and read no files at runtime, so your app
+  stays a single executable.
+
+If you are coming from a hand-written `enum Screen` router, Leaf Router keeps
+the same feel — a typed enum and a `match` — and generates both for you. See
+[Migrating a hand-written enum router](/guides/migrating-enum-router/).
+
+## Who is it for?
+
+Anyone building a multi-screen CPUI app: settings windows, media libraries,
+dashboards, tools with sidebars and detail pages. If your app has one screen,
+you do not need a router yet — and you can adopt one later without
+restructuring, because pages are ordinary functions.
+
+## Where to go next
+
+- [Quick start](/quick-start/) — build the hello app step by step.
+- [Installation](/installation/) — crates, versions, and requirements.
+- [The immediate-mode model](/concepts/immediate-mode/) — why navigation is
+  queued and applied after rendering (worth knowing before you debug your
+  first "navigation did not happen" moment).

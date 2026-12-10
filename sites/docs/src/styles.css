@@ -4,3 +4,15 @@
 	--sl-color-accent-high: #bfe8cd;
 	--sl-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
+
+/* Screenshots generated from the examples: a soft frame so they sit
+   comfortably on the page in both themes. */
+.screenshot-frame {
+	border-radius: 0.75rem;
+	border: 1px solid var(--sl-color-gray-5);
+	box-shadow: 0 10px 36px rgb(0 0 0 / 0.22);
+	margin: 1.5rem auto;
+	display: block;
+	max-width: 100%;
+	height: auto;
+}

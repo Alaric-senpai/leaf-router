@@ -3,19 +3,68 @@ title: Leaf Router
 description: A file-based router for CPUI apps, modelled on the Next.js App Router.
 template: splash
 hero:
-  tagline: A file-based router for CPUI apps, modelled on the Next.js App Router.
+  tagline: Routes for your CPUI app, straight from your folder tree. Create a folder, drop in a page, and the router generates the rest.
   actions:
+    - text: Get started
+      link: /quick-start/
+      icon: rocket
     - text: Introduction
       link: /introduction/
       icon: right-arrow
-    - text: Quick start
-      link: /quick-start/
-      icon: rocket
       variant: minimal
 ---
 
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import helloHome from '../../assets/generated/hello-home.png';
+
+Welcome! Leaf Router turns the folders in your project into the screens of
+your app. You write small page functions where they belong — in the folder
+for that screen — and the router takes care of URLs, navigation history,
+browser-style back and forward buttons, and passing parameters between
+screens.
+
+<img class="screenshot-frame" src={helloHome.src} alt="The hello example home page: a heading, a text field, and links to the About and Docs pages." />
+
+New here? Start with the [Introduction](/introduction/) for the big picture,
+then build your first routed app in the [Quick start](/quick-start/) — it
+takes about five minutes.
+
+<CardGrid stagger>
+	<Card title="Start here" icon="rocket">
+		[Introduction](/introduction/) explains what the router is and what it
+		deliberately is not. [Quick start](/quick-start/) builds a complete app.
+		[Installation](/installation/) covers crates, versions, and requirements.
+	</Card>
+	<Card title="Core ideas" icon="open-book">
+		Learn [file-based routing](/concepts/file-based-routing/), dynamic and
+		catch-all segments, [layouts](/concepts/layouts/), and how
+		[navigation](/concepts/navigation/) works in an immediate-mode UI.
+	</Card>
+	<Card title="Everyday tools" icon="tools">
+		[Hooks](/concepts/hooks/) let any widget read the current route.
+		[Search params](/concepts/search-params/) carry state in the URL, and
+		[scroll restoration](/concepts/scroll-restoration/) makes every screen
+		feel familiar.
+	</Card>
+	<Card title="Reference" icon="document">
+		The [route file conventions](/reference/route-file-conventions/) and
+		[generated code](/reference/generated-code/) pages describe exactly what
+		is generated for you, and the [compatibility](/compatibility/version-matrix/)
+		pages list every supported CPUI version.
+	</Card>
+</CardGrid>
+
+### How it works, in three steps
+
+1. **You create folders.** `src/routes/about/page.rs` is the page for `/about`.
+   `src/routes/users/[id]/page.rs` is the page for `/users/42` — and every
+   other id.
+2. **A build script reads the folders.** It generates a typed `Route` enum
+   with parsing, path building, and a `render` function. No files are read
+   while your app runs, so packaging stays a single executable.
+3. **Your app renders the current route each frame.** Links, buttons, and the
+   back button queue navigation intents; the router applies them once, after
+   rendering, and updates history.
+
 Unofficial project. Not affiliated with or endorsed by the CPUI project.
 CPUI is a trademark of its respective owners; used here descriptively only.
-
-Start with the Introduction and Quick start, then explore the concepts
-and references linked in the sidebar.
