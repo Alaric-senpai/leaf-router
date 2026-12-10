@@ -37,6 +37,9 @@ entries that break compatibility start with `**Breaking**`.
   through the hook scope, highlights the active route, and treats modified clicks
   as navigation in the current window; `poll_back_forward` queues back and
   forward intents from platform input where available.
+- Route guards and page titles: a root `guard.rs` can allow or redirect
+  navigations through the generated `guard` function, and a
+  `pub const TITLE` in a page sets the window title when the page renders.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI

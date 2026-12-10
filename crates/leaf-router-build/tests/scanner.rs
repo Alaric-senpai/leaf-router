@@ -93,3 +93,61 @@ fn catchall_not_leaf_is_error() {
         "expected CatchAllConflict, got {err:?}"
     );
 }
+
+#[test]
+fn scans_guard_and_titles() {
+    let tree = scan(&fixture("guard_title")).expect("scan guard/title tree");
+    assert!(tree.guard.is_some(), "root guard.rs must be detected");
+    let home = tree
+        .routes
+        .iter()
+        .find(|r| r.variant == "Home")
+        .expect("home route");
+    assert_eq!(home.title.as_deref(), Some("Home"));
+    let about = tree
+        .routes
+        .iter()
+        .find(|r| r.variant == "About")
+        .expect("about route");
+    assert_eq!(about.title.as_deref(), Some("About \"Leaf\""));
+}
+
+#[test]
+fn generates_guard_and_title_code() {
+    let tree = scan(&fixture("guard_title")).expect("scan guard/title tree");
+    let code = generate(&tree, "crate::AppState").expect("generate");
+    assert!(
+        code.contains("pub fn guard("),
+        "generated guard function missing:\n{code}"
+    );
+    assert!(
+        code.contains("__leaf_guard"),
+        "guard wrapper missing:\n{code}"
+    );
+    assert!(
+        code.contains("leaf_router_cpui::set_title(ui, \"Home\")"),
+        "title call for home missing:\n{code}"
+    );
+    assert!(
+        code.contains("set_title(ui, \"About \\\"Leaf\\\"\")"),
+        "escaped title call missing:\n{code}"
+    );
+}
+
+#[test]
+fn guard_below_root_is_error() {
+    let err = scan(&fixture("conflict_guard_sub")).expect_err("nested guard must fail");
+    assert!(
+        matches!(err, BuildError::InvalidName { .. }),
+        "expected InvalidName, got {err:?}"
+    );
+}
+
+#[test]
+fn malformed_title_is_error() {
+    let err = scan(&fixture("conflict_bad_title")).expect_err("bad title must fail");
+    assert!(
+        matches!(err, BuildError::InvalidName { .. }),
+        "expected InvalidName, got {err:?}"
+    );
+}

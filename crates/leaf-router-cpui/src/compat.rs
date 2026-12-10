@@ -85,6 +85,12 @@ pub fn show_link_button(ui: &mut Ui<'_>, label: &str, active: bool) -> (LinkOutc
     (LinkOutcome { clicked, modified }, response)
 }
 
+/// Sets the window title. Funnelled through this module so the CPUI
+/// version boundary stays in one place.
+pub fn set_title(ui: &mut Ui<'_>, title: &str) {
+    ui.set_title(title);
+}
+
 /// Queues back or forward navigation when the corresponding input is
 /// reported on CPUI versions that provide it. On older versions this is
 /// a no-op and applications bind back and forward to actions instead.

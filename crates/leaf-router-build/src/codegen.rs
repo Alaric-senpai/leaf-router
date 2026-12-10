@@ -292,6 +292,21 @@ pub fn generate(tree: &RouteTree, state_type: &str) -> Result<String, BuildError
         s.push_str("}\n\n");
     }
 
+    // ---- guard wrapper ----
+    if let Some(g) = &tree.guard {
+        s.push_str("#[allow(clippy::all, dead_code)]\n");
+        s.push_str("mod __leaf_guard {\n");
+        s.push_str(&format!("    #[path = \"{}\"]\n", abs_forward(g)));
+        s.push_str("    pub mod guard_file;\n");
+        s.push_str("}\n\n");
+        s.push_str("#[allow(clippy::all)]\n");
+        s.push_str(&format!(
+            "pub fn guard(app: &mut {state_type}, to: &leaf_router::Location) -> leaf_router::GuardDecision {{\n"
+        ));
+        s.push_str("    __leaf_guard::guard_file::guard(app, to)\n");
+        s.push_str("}\n\n");
+    }
+
     // ---- render ----
     s.push_str("#[allow(clippy::all)]\n");
     s.push_str(&format!(
@@ -418,6 +433,7 @@ fn gen_path_arm(route: &RouteInfo) -> String {
             variant: route.variant.clone(),
             page_file: route.page_file.clone(),
             layouts: route.layouts.clone(),
+            title: route.title.clone(),
             dir: route.dir.clone(),
         };
         let last_field = fields.last().cloned().unwrap_or_default();
@@ -554,6 +570,9 @@ fn gen_render_arm(
 
     // Build body: innermost page call, wrapped by layouts innermost-last.
     let mut body = format!("{wmod}::page_file::page(app, ui, nav, &{page_params});");
+    if let Some(title) = &route.title {
+        body = format!("leaf_router_cpui::set_title(ui, {title:?}); {body}");
+    }
     for (li, layout) in route.layouts.iter().enumerate().rev() {
         let wrapper_name = layout_wrapper_for(wrappers, &layout.file);
         let lparams = params_construction(

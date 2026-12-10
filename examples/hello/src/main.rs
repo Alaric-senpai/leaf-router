@@ -20,7 +20,8 @@ impl App for HelloApp {
         leaf_router_cpui::with_scope(&self.router, nav.clone(), || {
             render(&route, &mut self.state, ui, &mut nav.borrow_mut());
         });
-        let _ = self.router.apply_without_guard(&mut nav.borrow_mut());
+        let HelloApp { state, router } = self;
+        let _ = router.apply(&mut nav.borrow_mut(), |to| guard(state, to));
     }
 }
 

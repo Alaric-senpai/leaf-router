@@ -1,5 +1,7 @@
 use super::Params;
 
+pub const TITLE: &str = "About";
+
 pub fn page(
     _app: &mut crate::AppState,
     ui: &mut leaf_router_cpui::Ui<'_>,

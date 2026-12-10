@@ -57,6 +57,8 @@ pub struct RouteInfo {
     pub page_file: PathBuf,
     /// Layouts wrapping this route, outermost first.
     pub layouts: Vec<LayoutInfo>,
+    /// Page title declared with `pub const TITLE` in `page.rs`, if present.
+    pub title: Option<String>,
     /// Source directory (for diagnostics).
     pub dir: PathBuf,
 }
@@ -95,6 +97,8 @@ pub struct RouteTree {
     pub routes: Vec<RouteInfo>,
     /// Root `not_found.rs`, if present.
     pub not_found: Option<PathBuf>,
+    /// Root `guard.rs`, if present.
+    pub guard: Option<PathBuf>,
     /// Root `TITLE`? Reserved; always empty in Phase 1.
     pub root_title: Option<String>,
     /// Every file seen (for `cargo:rerun-if-changed`).
@@ -188,6 +192,7 @@ impl Walker {
         layouts: Vec<LayoutInfo>,
         routes: &mut Vec<RouteInfo>,
         not_found: &mut Option<PathBuf>,
+        guard: &mut Option<PathBuf>,
         depth: usize,
         files: &mut Vec<PathBuf>,
     ) -> Result<(), BuildError> {
@@ -216,6 +221,7 @@ impl Walker {
         if page_path.is_file() {
             self.check_symlink(&page_path)?;
             files.push(page_path.clone());
+            let title = extract_title(&page_path)?;
             // Duplicate param check.
             let mut seen: HashSet<&str> = HashSet::new();
             for seg in &segments {
@@ -233,6 +239,7 @@ impl Walker {
                 segments: segments.clone(),
                 page_file: page_path,
                 layouts: my_layouts.clone(),
+                title,
                 dir: dir.to_path_buf(),
             });
         }
@@ -243,6 +250,20 @@ impl Walker {
                 self.check_symlink(&nf)?;
                 files.push(nf.clone());
                 *not_found = Some(nf);
+            }
+            let g = dir.join("guard.rs");
+            if g.is_file() {
+                self.check_symlink(&g)?;
+                files.push(g.clone());
+                *guard = Some(g);
+            }
+        } else {
+            let g = dir.join("guard.rs");
+            if g.is_file() {
+                return Err(BuildError::InvalidName {
+                    name: g.to_string_lossy().into_owned(),
+                    reason: "guard.rs is only supported at the routes root".into(),
+                });
             }
         }
 
@@ -272,6 +293,7 @@ impl Walker {
                             my_layouts.clone(),
                             routes,
                             not_found,
+                            guard,
                             depth + 1,
                             files,
                         )?;
@@ -286,6 +308,7 @@ impl Walker {
                             my_layouts.clone(),
                             routes,
                             not_found,
+                            guard,
                             depth + 1,
                             files,
                         )?;
@@ -343,6 +366,7 @@ pub fn scan(routes_dir: &Path) -> Result<RouteTree, BuildError> {
     let walker = Walker { root: root.clone() };
     let mut routes = Vec::new();
     let mut not_found: Option<PathBuf> = None;
+    let mut guard: Option<PathBuf> = None;
     let mut files = Vec::new();
     walker.walk(
         &root,
@@ -350,6 +374,7 @@ pub fn scan(routes_dir: &Path) -> Result<RouteTree, BuildError> {
         Vec::new(),
         &mut routes,
         &mut not_found,
+        &mut guard,
         0,
         &mut files,
     )?;
@@ -360,9 +385,67 @@ pub fn scan(routes_dir: &Path) -> Result<RouteTree, BuildError> {
         root,
         routes,
         not_found,
+        guard,
         root_title: None,
         files,
     })
+}
+
+/// Extract a page title declared as `pub const TITLE: &str = "...";`.
+/// Titles are read at generation time so generated code can set the
+/// window title without reading files at runtime.
+fn extract_title(path: &Path) -> Result<Option<String>, BuildError> {
+    let malformed = || BuildError::InvalidName {
+        name: path.to_string_lossy().into_owned(),
+        reason: "malformed TITLE constant".into(),
+    };
+    let content = std::fs::read_to_string(path).map_err(|e| BuildError::Io {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })?;
+    let Some(start) = content.find("const TITLE") else {
+        return Ok(None);
+    };
+    let rest = &content[start + "const TITLE".len()..];
+    let Some(eq) = rest.find('=') else {
+        return Err(malformed());
+    };
+    let mut chars = rest[eq + 1..].trim_start().chars();
+    if chars.next() != Some('"') {
+        return Err(malformed());
+    }
+    let mut out = String::new();
+    loop {
+        match chars.next() {
+            None | Some('\n' | '\r') => return Err(malformed()),
+            Some('"') => return Ok(Some(out)),
+            Some('\\') => match chars.next() {
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some('0') => out.push('\0'),
+                Some('u') => {
+                    if chars.next() != Some('{') {
+                        return Err(malformed());
+                    }
+                    let mut hex = String::new();
+                    loop {
+                        match chars.next() {
+                            Some('}') => break,
+                            Some(c) if c.is_ascii_hexdigit() => hex.push(c),
+                            _ => return Err(malformed()),
+                        }
+                    }
+                    let code = u32::from_str_radix(&hex, 16).map_err(|_| malformed())?;
+                    out.push(char::from_u32(code).ok_or_else(malformed)?);
+                }
+                _ => return Err(malformed()),
+            },
+            Some(c) => out.push(c),
+        }
+    }
 }
 
 fn check_conflicts(routes: &[RouteInfo]) -> Result<(), BuildError> {
