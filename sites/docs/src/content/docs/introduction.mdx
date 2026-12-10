@@ -2,7 +2,11 @@
 title: Introduction
 description: "What Leaf Router is, what it is not, and who it is for."
 ---
+import helloHome from '../../assets/generated/hello-home.png';
+
 Leaf Router is a file-based router for CPUI applications, modeled on the Next.js App Router. The folder tree under your routes directory becomes the route table: each `page.rs` makes its folder a reachable URL, each `layout.rs` wraps the pages beneath it, and the generated `Route` type gives you typed navigation with owned parameters.
+
+<img src={helloHome.src} alt="The hello example home page, with a heading, a text field, and links to the About and Docs pages." />
 
 The router is a routing layer, not an application framework. It manages history, the current location, search parameters, and navigation intents. Your application state remains yours: page and layout functions receive your state type by mutable reference and render into the CPUI `Ui`.
 

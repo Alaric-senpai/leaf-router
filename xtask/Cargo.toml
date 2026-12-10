@@ -6,3 +6,5 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+# Used only to encode documentation screenshots as compressed PNGs.
+png = "0.17"

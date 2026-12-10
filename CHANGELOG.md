@@ -78,3 +78,7 @@ entries that break compatibility start with `**Breaking**`.
   generated from marked regions in the crate and example sources by
   `cargo xtask docs-snippets`, committed to the repository, and verified
   against the sources in CI.
+- Documentation screenshots: `cargo xtask screenshots` renders the hello
+  example offscreen and writes PNG images of its home and about pages,
+  so the pictures on the documentation site are generated rather than
+  captured by hand.

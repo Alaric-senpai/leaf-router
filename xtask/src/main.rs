@@ -15,10 +15,7 @@ fn main() -> ExitCode {
         Some("size") => size_check(&args[1..]),
         Some("release-check") => release_check(&args[1..]),
         Some("docs-snippets") => docs_snippets(&args[1..]),
-        Some("screenshots") => {
-            eprintln!("xtask screenshots: not implemented yet");
-            ExitCode::from(2)
-        }
+        Some("screenshots") => screenshots(),
         _ => {
             eprintln!(
                 "usage: cargo xtask <ai-docs-init|docs-check|rename|compat|size|release-check|docs-snippets|screenshots>"
@@ -241,6 +238,95 @@ fn compat_harness(args: &[String]) -> ExitCode {
         eprintln!("compat: FAIL");
         ExitCode::FAILURE
     }
+}
+
+/// Renders documentation screenshots from the hello example.
+///
+/// The example binary accepts `--screenshot-raw <path> [--route <path>]`
+/// and renders offscreen, writing raw RGBA pixels; this task compresses
+/// them into PNG files, so the pictures always show the current example.
+fn screenshots() -> ExitCode {
+    let root = workspace_root();
+    let out_dir = root.join("sites/docs/src/assets/generated");
+    let work_dir = root.join("compat/.work/screenshots");
+    if let Err(e) = fs::create_dir_all(&out_dir).and_then(|()| fs::create_dir_all(&work_dir)) {
+        eprintln!("screenshots: create output directory: {e}");
+        return ExitCode::FAILURE;
+    }
+    let shots: [(&str, &str, &str); 2] = [
+        ("hello-home.png", "/", "home page"),
+        ("hello-about.png", "/about", "about page"),
+    ];
+    let mut ok = true;
+    for (file, route, label) in shots {
+        let raw_path = work_dir.join(format!("{file}.rgba"));
+        let out = out_dir.join(file);
+        print!("screenshots: {label} ... ");
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        let status = Command::new("cargo")
+            .args([
+                "run",
+                "-q",
+                "-p",
+                "leaf-example-hello",
+                "--",
+                "--screenshot-raw",
+                &raw_path.to_string_lossy(),
+                "--route",
+                route,
+            ])
+            .current_dir(&root)
+            .status();
+        let rendered = matches!(status, Ok(s) if s.success()) && raw_path.exists();
+        let encoded = rendered && encode_screenshot_png(&raw_path, &out).is_ok();
+        if encoded {
+            println!("done ({})", out.display());
+        } else {
+            println!("FAIL");
+            ok = false;
+        }
+    }
+    if ok {
+        println!("screenshots: PASS");
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("screenshots: FAIL");
+        ExitCode::FAILURE
+    }
+}
+
+/// Compresses a raw screenshot file (width, height, then RGBA bytes) as PNG.
+fn encode_screenshot_png(raw_path: &Path, out: &Path) -> Result<(), String> {
+    let raw = fs::read(raw_path).map_err(|e| format!("read {}: {e}", raw_path.display()))?;
+    let header: [u8; 8] = raw
+        .get(..8)
+        .and_then(|s| s.try_into().ok())
+        .ok_or_else(|| "raw screenshot is truncated".to_string())?;
+    let width = u32::from_le_bytes(header[..4].try_into().expect("fixed-size slice"));
+    let height = u32::from_le_bytes(header[4..].try_into().expect("fixed-size slice"));
+    let data = &raw[8..];
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| "raw screenshot dimensions overflow".to_string())?;
+    if data.len() != expected {
+        return Err(format!(
+            "raw screenshot has {} pixel bytes, expected {expected}",
+            data.len()
+        ));
+    }
+    let file = fs::File::create(out).map_err(|e| format!("create {}: {e}", out.display()))?;
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder
+        .write_header()
+        .map_err(|e| format!("write PNG header: {e}"))?;
+    writer
+        .write_image_data(data)
+        .map_err(|e| format!("write PNG data: {e}"))?;
+    Ok(())
 }
 
 /// Unique `cpui` versions in a project's `cargo tree` output.
