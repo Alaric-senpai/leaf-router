@@ -1,0 +1,39 @@
+# Leaf Router workspace.
+#
+# Working names are centralized here and in sites/docs/src/site.config.ts.
+# `cargo xtask rename <new-name>` updates both surfaces and the README together.
+# See AGENTS.md §2 (tracked instruction contract).
+
+[workspace]
+members = [
+    "crates/leaf-router",
+    "crates/leaf-router-cpui",
+    "crates/leaf-router-build",
+    "crates/cargo-leaf",
+    "xtask",
+]
+resolver = "3"
+exclude = ["sites/docs"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# D-004: core, scanner and CLI target the lowest edition-2024 compiler.
+# The adapter raises this to 1.89 because CPUI requires it.
+rust-version = "1.85"
+license = "MIT"
+description = "A file-based router for CPUI"
+
+[workspace.metadata.leaf-router]
+core = "leaf-router"
+adapter = "leaf-router-cpui"
+build = "leaf-router-build"
+cli = "cargo-leaf"
+
+[workspace.dependencies]
+leaf-router = { path = "crates/leaf-router", version = "0.1.0" }
+leaf-router-cpui = { path = "crates/leaf-router-cpui", version = "0.1.0" }
+leaf-router-build = { path = "crates/leaf-router-build", version = "0.1.0" }
+# D-001: no upper bound. A future CPUI minor must be usable without a
+# duplicate cpui in the graph; compat is maintained by canary-driven patches.
+cpui = ">=0.1.3"

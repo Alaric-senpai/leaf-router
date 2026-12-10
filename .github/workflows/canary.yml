@@ -1,0 +1,27 @@
+name: Canary
+
+# Daily check against the newest published CPUI and the CPUI dev branch.
+# Opens an issue on failure or when a new CPUI release is detected.
+
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  canary:
+    name: canary (latest crates.io + git:dev)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo xtask compat --canary
+      - name: Open issue on failure
+        if: failure()
+        run: gh issue create --title "Canary: CPUI compat failure" --body "The daily canary against the newest CPUI / git:dev failed. See the workflow run logs."
+        env:
+          GH_TOKEN: ${{ github.token }}

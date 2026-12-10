@@ -1,0 +1,31 @@
+name: Release
+
+# Manual, human-triggered only. Publish order: leaf-router -> leaf-router-build
+# -> leaf-router-cpui -> cargo-leaf. Never triggered automatically.
+
+on:
+  workflow_dispatch:
+    inputs:
+      crates:
+        description: "Crates to publish (space-separated, in publish order)"
+        required: true
+        default: "leaf-router leaf-router-build leaf-router-cpui cargo-leaf"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: publish crates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo xtask release-check
+      - name: Publish in order
+        run: |
+          for c in ${{ inputs.crates }}; do
+            cargo publish -p "$c"
+          done
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

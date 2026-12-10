@@ -1,0 +1,6 @@
+# Development toolchain. The MSRV for each crate is declared in its manifest
+# (`rust-version`); this pins the toolchain used during development.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

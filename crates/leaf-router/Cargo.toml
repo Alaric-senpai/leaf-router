@@ -1,0 +1,13 @@
+[package]
+name = "leaf-router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# D-002: the core crate has zero dependencies, including no CPUI dependency.
+[dependencies]

@@ -1,0 +1,37 @@
+# Compat harness
+
+Compatibility testing cannot live in the main workspace: Cargo resolves one
+`cpui` version per lockfile. The harness therefore works with **generated
+throwaway projects**.
+
+## Layout
+
+- `capabilities.toml` — every CPUI API the adapter touches, its first version
+  (`since`), the fallback on older versions, and the strategy used to absorb
+  the difference. Single source of truth; the docs-site Compatibility page is
+  generated from it. No `VERIFY` markers are allowed to remain.
+- `versions.toml` — the CPUI versions under test.
+- `.work/<version>/` — generated throwaway projects (git-ignored).
+
+## How it runs (`cargo xtask compat`)
+
+For every version in `versions.toml` (except `git:dev`, which is
+allowed-to-fail):
+
+1. Generate a throwaway project under `.work/<version>/` that depends on the
+   local router crates by path and pins `cpui` precisely
+   (`cargo update -p cpui --precise <v>` or an `=<v>` requirement).
+2. Build the example apps against that `cpui`.
+3. Run the integration tests against it.
+4. Assert via `cargo tree -d` that exactly one `cpui` is in the graph.
+5. Run the per-capability probes: each capability test records whether the
+   real CPUI method or the fallback was used and compares it with
+   `capabilities.toml`. A mismatch fails (the table is wrong).
+
+Also run with `-Z minimal-versions` on nightly as a separate job.
+
+Support policy: `leaf-router-cpui` declares `cpui = ">=0.1.3"` with no upper
+bound (D-001). All CPUI calls go through
+`crates/leaf-router-cpui/src/compat.rs` (D-005); inherent-method shadowing is
+preferred over version sniffing, and `cargo metadata` from a build script is
+never used to detect the consumer's version.

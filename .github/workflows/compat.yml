@@ -1,0 +1,24 @@
+name: Compat
+
+# Runs the compat harness against every CPUI version in compat/versions.toml
+# (0.1.3 floor, 0.1.4, 0.2.0, 0.2.1). Currently a skeleton: the harness itself
+# is implemented by `cargo xtask compat` in a later Phase 0/1 step.
+
+on:
+  pull_request:
+    paths:
+      - "crates/leaf-router-cpui/**"
+      - "compat/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compat:
+    name: compat matrix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo xtask compat

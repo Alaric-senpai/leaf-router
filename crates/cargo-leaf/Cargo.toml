@@ -1,0 +1,13 @@
+[package]
+name = "cargo-leaf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CLI for scaffolding and inspecting leaf-router projects"
+
+[[bin]]
+name = "cargo-leaf"
+path = "src/main.rs"
+
+[dependencies]

@@ -1,0 +1,119 @@
+# Capability table: single source of truth for every CPUI API the adapter touches.
+# Verified 2026-12-10 against crates.io sources of 0.1.3/0.1.4/0.2.0/0.2.1 and
+# CPUI's CHANGELOG. The docs-site Compatibility page is generated from this file.
+# Strategy values: "inherent" = call CPUI directly; "shadow-trait" = extension
+# trait in crates/leaf-router-cpui/src/compat.rs provides a fallback for older
+# versions (inherent method wins where present); "cfg" = build.rs version gate.
+# Every CPUI call in the adapter goes through compat.rs (D-005).
+
+[[capability]]
+id        = "widget-trait"
+api       = "Widget, Ui::add"
+used_for  = "Link is implemented as a Widget placed with ui.add"
+since     = "0.1.3"
+fallback  = "none; required (verified present in the 0.1.3 baseline)"
+strategy  = "inherent"
+
+[[capability]]
+id        = "ui-key"
+api       = "Ui::key"
+used_for  = "Scopes widget identity per route so focus/caret/scroll do not leak between pages"
+since     = "0.1.3"
+fallback  = "none; required for route rendering"
+strategy  = "inherent"
+
+[[capability]]
+id        = "ui-local"
+api       = "Ui::local, Ui::local_mut"
+used_for  = "Per-instance widget state where needed (router itself uses its own store for version independence)"
+since     = "0.1.3"
+fallback  = "none"
+strategy  = "inherent"
+
+[[capability]]
+id        = "window-id"
+api       = "Ui::window, Window::named"
+used_for  = "One Router per window, keyed by window identity"
+since     = "0.1.3"
+fallback  = "single default window identity"
+strategy  = "inherent"
+
+[[capability]]
+id        = "open-window"
+api       = "Ui::open_window, Window, Options"
+used_for  = "open_in_new_window / modified clicks in Link"
+since     = "0.1.3"
+fallback  = "plain push on single-window platforms (iOS/Android ignore extra windows)"
+strategy  = "inherent"
+
+[[capability]]
+id        = "set-title"
+api       = "Ui::set_title"
+used_for  = "Optional pub const TITLE in page.rs applied on arrival"
+since     = "0.1.3"
+fallback  = "no-op; title constant ignored"
+strategy  = "inherent"
+
+[[capability]]
+id        = "actions-keymap"
+api       = "cpui::actions!, Keymap, Ui::action"
+used_for  = "Documented recipe binding nav.back()/forward() where back_pressed is absent"
+since     = "0.1.3"
+fallback  = "none; present on baseline"
+strategy  = "inherent"
+
+[[capability]]
+id        = "button-link-style"
+api       = "Button::link"
+used_for  = "Link visuals from the theme's link look"
+since     = "0.1.3"
+fallback  = "none; present on baseline"
+strategy  = "inherent"
+
+[[capability]]
+id        = "command-modifier"
+api       = "input.command (Ui::input)"
+used_for  = "Command/Ctrl-click requests a new window when middle-click is unavailable"
+since     = "0.1.3"
+fallback  = "none; present on baseline"
+strategy  = "inherent"
+
+[[capability]]
+id        = "back-forward-input"
+api       = "Ui::back_pressed, Ui::forward_pressed"
+used_for  = "Mouse/keyboard Back and Forward navigate history"
+since     = "0.1.4"
+fallback  = "shadow-trait no-op (returns false); docs show an actions/keymap recipe"
+strategy  = "shadow-trait"
+
+[[capability]]
+id        = "middle-click"
+api       = "Response::middle_clicked, Element::middle_clicked"
+used_for  = "Middle-click on Link requests a new window"
+since     = "0.1.4"
+fallback  = "command-modifier click (present since 0.1.3); trackpads lack a middle button"
+strategy  = "shadow-trait"
+
+[[capability]]
+id        = "scroll-offset"
+api       = "Ui::scroll_offset"
+used_for  = "Reading scroll offsets for scroll restoration"
+since     = "0.1.4"
+fallback  = "shadow-trait returns 0.0; scroll restoration disabled"
+strategy  = "shadow-trait"
+
+[[capability]]
+id        = "set-scroll-offset"
+api       = "Ui::set_scroll_offset"
+used_for  = "Restoring per-history-entry scroll offsets after render"
+since     = "0.1.4"
+fallback  = "shadow-trait no-op; scroll restoration feature-gated off on 0.1.3"
+strategy  = "shadow-trait"
+
+[[capability]]
+id        = "offscreen-testing"
+api       = "Offscreen, Context, Target::snapshot"
+used_for  = "Integration tests driving frames and asserting navigation and zero allocations"
+since     = "0.1.3"
+fallback  = "none; test infrastructure only"
+strategy  = "inherent"

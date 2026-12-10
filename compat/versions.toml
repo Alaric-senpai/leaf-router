@@ -1,0 +1,30 @@
+# CPUI versions the compat harness tests (see compat/README.md).
+# Verified against crates.io 2026-12-10: exactly 0.1.0-0.1.4, 0.2.0, 0.2.1 exist.
+# Support promise (D-001): leaf-router-cpui works with every published CPUI
+# from 0.1.3 upward; the requirement is ">=0.1.3" with no upper bound.
+
+[[version]]
+cpui    = "0.1.3"
+role    = "floor"
+note    = "oldest supported version; baseline for all fallbacks"
+
+[[version]]
+cpui    = "0.1.4"
+role    = "newest-0.1.x"
+note    = "adds back_pressed/forward_pressed, middle_clicked, scroll offsets"
+
+[[version]]
+cpui    = "0.2.0"
+role    = "minor"
+note    = "Breaking: Style::radius -> Corners, icon args -> IconSource, Ui::custom removed"
+
+[[version]]
+cpui    = "0.2.1"
+role    = "newest"
+note    = "latest published at scaffold time (2026-12-10)"
+
+[[version]]
+cpui    = "git:dev"
+role    = "canary"
+note    = "CPUI dev branch; allowed to fail, opens an issue via canary.yml"
+allowed_to_fail = true

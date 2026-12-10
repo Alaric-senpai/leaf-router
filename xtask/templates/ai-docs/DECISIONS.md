@@ -1,0 +1,113 @@
+# Decisions (append-only)
+
+ADR template: Date / Status / Context / Options / Decision / Consequences /
+Promote to public docs?
+
+## D-001: CPUI requirement `>=0.1.3`, no upper bound
+- Date: 2026-12-10
+- Status: accepted
+- Context: 0.1.x and 0.2.x are semver-incompatible; a hard upper bound
+  forces duplicate `cpui` copies when CPUI releases a new minor.
+- Decision: `leaf-router-cpui` declares `cpui = ">=0.1.3"` with no upper
+  bound; canary job detects new minors and a patch release follows.
+- Consequences: compatible new minors work immediately; unverified minors
+  may fail to compile until a compat patch ships.
+
+## D-002: Core crate has zero dependencies, no CPUI dependency
+- Date: 2026-12-10
+- Status: accepted
+- Decision: `leaf-router` depends on nothing; `leaf-router-build` likewise
+  has no `cpui` dependency. Generated code names `cpui::Ui` via
+  `leaf-router-cpui` re-exports.
+
+## D-003: Routing is compile-time via the app's `build.rs`
+- Date: 2026-12-10
+- Status: accepted
+- Decision: no runtime filesystem access; scanner in
+  `leaf-router-build`, app includes generated code with
+  `leaf_router::include_routes!();`.
+
+## D-004: Workspace resolver and MSRV
+- Date: 2026-12-10
+- Status: accepted
+- Decision: `resolver = "3"`; workspace `rust-version = "1.85"` (core,
+  build, CLI, xtask); `leaf-router-cpui` overrides to `1.89` to match
+  CPUI's floor; dev toolchain pinned via `rust-toolchain.toml` (stable).
+- Consequences: raising MSRV later is a minor version change.
+
+## D-005: All CPUI calls isolated in `compat.rs`; shadowing over sniffing
+- Date: 2026-12-10
+- Status: accepted
+- Decision: every CPUI call goes through
+  `crates/leaf-router-cpui/src/compat.rs`. Post-0.1.3 APIs get extension
+  trait fallbacks (inherent method wins when present). No `cargo metadata`
+  version sniffing from build scripts.
+
+## D-006: Navigation is a queued-intent model (`Nav`)
+- Date: 2026-12-10
+- Status: accepted
+- Decision: pages queue intents; `Router::apply` applies once after render;
+  last intent in a frame wins; applying is idempotent (double `ui` run safe).
+
+## D-007: Page/layout signatures (provisional)
+- Date: 2026-12-10
+- Status: proposed (confirm in Phase 1)
+- Decision: as in AGENTS §8.1. Keep consistent across docs/templates/tests.
+
+## D-008: State lifetime rules (provisional)
+- Date: 2026-12-10
+- Status: proposed (confirm in Phase 2)
+- Decision: as in AGENTS §8.6. Route state resets on Route value change;
+  layout state persists while mounted.
+
+## D-009: Hooks outside a render scope
+- Date: 2026-12-10
+- Status: proposed (confirm in Phase 2)
+- Decision leaning: return documented defaults / `Option`; decide before
+  hooks are implemented, record here.
+
+## D-010: Next.js features deliberately cut
+- Date: 2026-12-10
+- Status: accepted
+- Decision: no template/loading/error/default files, no parallel or
+  intercepting routes, no metadata exports, no route handlers.
+
+## D-011: Docs hosting provider
+- Date: 2026-12-10
+- Status: accepted (deferred)
+- Decision: deferred until first release candidate; site must stay
+  host-agnostic (env-driven `site`/`base`).
+
+## D-012: Generated docs snippets committed?
+- Date: 2026-12-10
+- Status: proposed (decide when snippets pipeline lands in Phase 3)
+- Decision leaning: generate in CI, do not commit generated snippets.
+
+## D-013: Documentation language variant
+- Date: 2026-12-10
+- Status: accepted
+- Decision: US spelling, second person, present tense.
+
+## D-014: Licence and crate names
+- Date: 2026-12-10
+- Status: accepted
+- Decision: licence **MIT** (human override of the dual-licence default).
+  Working names `leaf-router`, `leaf-router-cpui`, `leaf-router-build`,
+  `cargo-leaf` — all verified available on crates.io; centralised in
+  workspace metadata + `sites/docs/src/site.config.ts`;
+  `cargo xtask rename` must update both.
+
+## D-015: Docs-site plugins (llms.txt deferred)
+- Date: 2026-12-10
+- Status: accepted
+- Decision: `starlight-links-validator` is required and enabled.
+  `starlight-llms-txt` is deferred until the docs content is real
+  (Phase 3+); adding it now would publish stubs to AI tools.
+- Consequences: revisit when concept/reference pages land.
+
+## D-016: No versioned docs on day one
+- Date: 2026-12-10
+- Status: accepted
+- Decision: `starlight-versions` deferred; only one docs version until the
+  first router minor bump that breaks API.
+- Consequences: revisit at first breaking minor release.
