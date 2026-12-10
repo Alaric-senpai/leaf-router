@@ -1,8 +1,29 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* Design tokens. One hue (green) carries the brand; hierarchy comes from
+   weight, size, and spacing — not from extra colors. Text greens are dark
+   enough for WCAG AA (4.5:1) on white in light mode and light enough in
+   dark mode. */
 :root {
-	--sl-color-accent-low: #12291c;
-	--sl-color-accent: #3fae6a;
-	--sl-color-accent-high: #bfe8cd;
-	--sl-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--sl-color-accent-low: #0c2b19;
+	--sl-color-accent: #1e7a44;
+	--sl-color-accent-high: #57c785;
+	--sl-font:
+		'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	/* 8-point spacing scale used by the landing layout. */
+	--lr-space-1: 0.25rem;
+	--lr-space-2: 0.5rem;
+	--lr-space-3: 0.75rem;
+	--lr-space-4: 1rem;
+	--lr-space-6: 1.5rem;
+	--lr-space-8: 2rem;
+	--lr-space-12: 3rem;
+
+	/* One standard easing and duration for every interactive transition. */
+	--lr-ease: cubic-bezier(0.23, 1, 0.32, 1);
+	--lr-duration: 200ms;
 }
 
 /* Screenshots generated from the examples: a soft frame so they sit
@@ -11,8 +32,64 @@
 	border-radius: 0.75rem;
 	border: 1px solid var(--sl-color-gray-5);
 	box-shadow: 0 10px 36px rgb(0 0 0 / 0.22);
-	margin: 1.5rem auto;
+	margin: var(--lr-space-6) auto;
 	display: block;
 	max-width: 100%;
 	height: auto;
+}
+
+/* Landing page: generous intro type and breathing room. */
+.sl-markdown-content .landing-lead {
+	font-size: 1.1875rem;
+	line-height: 1.65;
+	max-width: 65ch;
+}
+
+.sl-markdown-content .landing-path {
+	margin-top: var(--lr-space-8);
+}
+
+.sl-markdown-content .landing-steps {
+	margin-top: var(--lr-space-8);
+}
+
+.sl-markdown-content .landing-steps li {
+	margin-bottom: var(--lr-space-3);
+	line-height: 1.6;
+}
+
+/* Cards lift gently on hover — transform only, never layout properties. */
+.sl-markdown-content .card {
+	transition:
+		transform var(--lr-duration) var(--lr-ease),
+		border-color var(--lr-duration) var(--lr-ease);
+}
+
+.sl-markdown-content .card:hover {
+	transform: translateY(-2px);
+	border-color: var(--sl-color-accent);
+}
+
+/* Keyboard users always get a clearly visible focus ring. */
+a:focus-visible,
+button:focus-visible {
+	outline: 2px solid var(--sl-color-accent-high);
+	outline-offset: 3px;
+}
+
+::selection {
+	background: var(--sl-color-accent);
+	color: #fff;
+}
+
+/* Reduced motion removes movement entirely; opacity changes would be the
+   only acceptable residue, and the landing has none to keep. */
+@media (prefers-reduced-motion: reduce) {
+	.sl-markdown-content .card {
+		transition: none;
+	}
+
+	.sl-markdown-content .card:hover {
+		transform: none;
+	}
 }

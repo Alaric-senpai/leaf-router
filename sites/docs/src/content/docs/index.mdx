@@ -3,12 +3,12 @@ title: Leaf Router
 description: A file-based router for CPUI apps, modelled on the Next.js App Router.
 template: splash
 hero:
-  tagline: Routes for your CPUI app, straight from your folder tree. Create a folder, drop in a page, and the router generates the rest.
+  tagline: Screens for your CPUI app, straight from your folder tree. Create a folder, drop in a page, and the router generates the rest — no route tables to maintain by hand.
   actions:
-    - text: Get started
+    - text: Start the quick start
       link: /quick-start/
       icon: rocket
-    - text: Introduction
+    - text: Read the introduction
       link: /introduction/
       icon: right-arrow
       variant: minimal
@@ -17,54 +17,85 @@ hero:
 import { Card, CardGrid } from '@astrojs/starlight/components';
 import helloHome from '../../assets/generated/hello-home.png';
 
-Welcome! Leaf Router turns the folders in your project into the screens of
-your app. You write small page functions where they belong — in the folder
-for that screen — and the router takes care of URLs, navigation history,
-browser-style back and forward buttons, and passing parameters between
-screens.
+<div class="landing-lead">
 
-<img class="screenshot-frame" src={helloHome.src} alt="The hello example home page: a heading, a text field, and links to the About and Docs pages." />
+**Welcome.** Leaf Router turns the folders inside your project into the
+screens of your app. You write one small page function per screen, placed
+in that screen's folder — and the router handles the URLs, browser-style
+back and forward, parameters like `/users/42`, and the navigation history
+between screens. If you have ever organized a Next.js App Router project,
+the shape will feel familiar; everything is explained from first
+principles here, so no prior router experience is assumed.
 
-New here? Start with the [Introduction](/introduction/) for the big picture,
-then build your first routed app in the [Quick start](/quick-start/) — it
-takes about five minutes.
+</div>
+
+<img class="screenshot-frame" src={helloHome.src} alt="The hello example home page: a welcome heading, a name field, and links to the About and Docs pages." />
+
+<div class="landing-path">
+
+### New here? Three steps, in order
+
+1. **[Introduction](/introduction/)** — the big picture in five minutes:
+   what the router is, what it deliberately is not, and how folders become
+   screens.
+2. **[Quick start](/quick-start/)** — build a complete, running app with
+   named pages, a typed link, and a dynamic `/users/42` screen. About five
+   minutes, nothing to install beyond Cargo.
+3. **[Installation](/installation/)** — the four crates, version
+   requirements, and how to verify your setup.
+
+After that, the [concepts](/concepts/file-based-routing/) explain each idea
+one at a time, and the [reference](/reference/core-api/) lists every type
+and function precisely.
+
+</div>
 
 <CardGrid stagger>
 	<Card title="Start here" icon="rocket">
-		[Introduction](/introduction/) explains what the router is and what it
-		deliberately is not. [Quick start](/quick-start/) builds a complete app.
-		[Installation](/installation/) covers crates, versions, and requirements.
+		[Introduction](/introduction/) for the big picture, the
+		[Quick start](/quick-start/) for a running app, and
+		[Installation](/installation/) for crates and versions.
 	</Card>
 	<Card title="Core ideas" icon="open-book">
-		Learn [file-based routing](/concepts/file-based-routing/), dynamic and
-		catch-all segments, [layouts](/concepts/layouts/), and how
-		[navigation](/concepts/navigation/) works in an immediate-mode UI.
+		[file-based routing](/concepts/file-based-routing/), dynamic and
+		catch-all segments, [layouts](/concepts/layouts/) that stay mounted,
+		and [navigation](/concepts/navigation/) in an immediate-mode UI.
 	</Card>
 	<Card title="Everyday tools" icon="tools">
-		[Hooks](/concepts/hooks/) let any widget read the current route.
-		[Search params](/concepts/search-params/) carry state in the URL, and
-		[scroll restoration](/concepts/scroll-restoration/) makes every screen
-		feel familiar.
+		[Hooks](/concepts/hooks/) let any widget read the current route,
+		[search params](/concepts/search-params/) carry state in the URL,
+		[state](/concepts/state/) lifetimes are automatic, and
+		[scroll restoration](/concepts/scroll-restoration/) makes Back feel
+		familiar.
 	</Card>
 	<Card title="Reference" icon="document">
-		The [route file conventions](/reference/route-file-conventions/) and
-		[generated code](/reference/generated-code/) pages describe exactly what
-		is generated for you, and the [compatibility](/compatibility/version-matrix/)
-		pages list every supported CPUI version.
+		Exact contracts for [route files](/reference/route-file-conventions/),
+		[generated code](/reference/generated-code/), the
+		[core API](/reference/core-api/), the [CPUI adapter](/reference/cpui-adapter/),
+		and the [CLI](/reference/cli/) — plus every
+		[error message](/reference/errors-and-diagnostics/) explained.
 	</Card>
 </CardGrid>
 
+<div class="landing-steps">
+
 ### How it works, in three steps
 
-1. **You create folders.** `src/routes/about/page.rs` is the page for `/about`.
-   `src/routes/users/[id]/page.rs` is the page for `/users/42` — and every
-   other id.
+1. **You create folders.** `src/routes/about/page.rs` is the page for
+   `/about`. `src/routes/users/[id]/page.rs` is the page for `/users/42` —
+   and every other id.
 2. **A build script reads the folders.** It generates a typed `Route` enum
    with parsing, path building, and a `render` function. No files are read
    while your app runs, so packaging stays a single executable.
-3. **Your app renders the current route each frame.** Links, buttons, and the
-   back button queue navigation intents; the router applies them once, after
-   rendering, and updates history.
+3. **Your app renders the current route each frame.** Links, buttons, and
+   the back button queue navigation intents; the router applies them once,
+   after rendering, and updates history.
+
+Works with every CPUI release from 0.1.3 upward. Released under the MIT
+licence. See the [compatibility pages](/compatibility/version-matrix/) for
+the details.
+
+</div>
 
 Unofficial project. Not affiliated with or endorsed by the CPUI project.
 CPUI is a trademark of its respective owners; used here descriptively only.
