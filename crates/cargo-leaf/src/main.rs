@@ -5,6 +5,8 @@
 //! - `check [--routes-dir <dir>]` validates the tree and reports problems.
 //! - `add page|layout|not-found <path>` writes a new route file stub.
 //! - `new <name>` scaffolds a runnable application.
+//! - `dev [-- <cargo arguments>]` rebuilds and reruns the application on
+//!   file changes, using `cargo watch` when it is installed.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -18,6 +20,7 @@ Commands:
   routes [--routes-dir <dir>] [--json]
                                       List routes in the routes directory
   check [--routes-dir <dir>]          Validate the routes directory
+  dev [-- <cargo arguments>]          Rebuild and rerun on file changes (requires cargo-watch)
 
 Options:
   --routes-dir <dir>                  Routes directory (default: src/routes)
@@ -71,6 +74,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     if command == "-h" || command == "--help" || command == "help" {
         print!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
+    }
+    // `dev` forwards the rest of the command line to `cargo watch`, so it
+    // is handled before the shared option parser, which would reject the
+    // forwarded flags.
+    if command == "dev" {
+        return dev(&args[1..]);
     }
     let options = parse_options(&args[1..])?;
     if options.help {
@@ -510,4 +519,43 @@ fn project_home_page(state: &str) -> String {
     format!(
         "use super::Params;\n\n/// Home page.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &mut leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Welcome\");\n}}\n"
     )
+}
+
+/// Rebuild and rerun the application whenever a source file changes.
+///
+/// This is a thin wrapper around `cargo watch`; the tool stays optional,
+/// so a missing `cargo-watch` installation is reported with install
+/// guidance rather than being a hard dependency. Arguments after `--`
+/// are forwarded to the watched `cargo run` invocation.
+fn dev(args: &[String]) -> Result<ExitCode, String> {
+    let forwarded: Vec<&str> = match args.first().map(String::as_str) {
+        Some("--") => args[1..].iter().map(String::as_str).collect(),
+        _ => args.iter().map(String::as_str).collect(),
+    };
+    let cargo_args: &[&str] = if forwarded.is_empty() {
+        &["run"]
+    } else {
+        &forwarded
+    };
+    let probe = std::process::Command::new("cargo")
+        .args(["watch", "--version"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    if !matches!(probe, Ok(status) if status.success()) {
+        return Err(
+            "`cargo leaf dev` requires cargo-watch, which is not installed.\n\
+             Install it with `cargo install cargo-watch`, then run this command again."
+                .to_string(),
+        );
+    }
+    let watch_command = format!("run {}", cargo_args.join(" "));
+    let status = std::process::Command::new("cargo")
+        .args(["watch", "--exec", &watch_command])
+        .status()
+        .map_err(|e| format!("failed to start cargo watch: {e}"))?;
+    Ok(match status.code() {
+        Some(code) => ExitCode::from(code.min(i32::from(u8::MAX)) as u8),
+        None => ExitCode::FAILURE,
+    })
 }

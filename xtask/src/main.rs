@@ -10,10 +10,7 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("ai-docs-init") => ai_docs_init(),
         Some("docs-check") => docs_check(),
-        Some("rename") => {
-            eprintln!("xtask rename: not implemented yet");
-            ExitCode::from(2)
-        }
+        Some("rename") => rename_project(&args[1..]),
         Some("compat") => compat_harness(&args[1..]),
         Some("size") => size_check(&args[1..]),
         Some("release-check") => release_check(&args[1..]),
@@ -426,4 +423,262 @@ fn is_ignored(root: &Path, path: &str) -> bool {
         .current_dir(root)
         .status();
     out.map(|s| s.success()).unwrap_or(false)
+}
+
+/// Crate names and derived identifiers for a project name.
+///
+/// The four published names are derived from one base name so a rename is
+/// a single, mechanical substitution: `<name>`, `<name>-cpui`,
+/// `<name>-build`, and `cargo-<short>`, where `<short>` drops a trailing
+/// `-router` when present (`leaf-router` gives `cargo-leaf`).
+#[derive(Debug, PartialEq, Eq)]
+struct ProjectNames {
+    core: String,
+    adapter: String,
+    build: String,
+    cli: String,
+    core_ident: String,
+    adapter_ident: String,
+    build_ident: String,
+    title: String,
+}
+
+fn derive_names(base: &str) -> Result<ProjectNames, String> {
+    let valid = !base.is_empty()
+        && base.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && base
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && !base.ends_with('-')
+        && !base.contains("--");
+    if !valid {
+        return Err(format!(
+            "invalid project name \"{base}\" (expected kebab-case, e.g. fern-router)"
+        ));
+    }
+    let short = base.strip_suffix("-router").unwrap_or(base);
+    let ident = |name: &str| name.replace('-', "_");
+    let title = base
+        .split('-')
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<String>>()
+        .join(" ");
+    let core_ident = ident(base);
+    Ok(ProjectNames {
+        adapter: format!("{base}-cpui"),
+        build: format!("{base}-build"),
+        cli: format!("cargo-{short}"),
+        adapter_ident: format!("{core_ident}_cpui"),
+        build_ident: format!("{core_ident}_build"),
+        title,
+        core: base.to_string(),
+        core_ident,
+    })
+}
+
+/// Ordered substitutions from the current names to the new ones.
+///
+/// Longer names come first so `leaf-router-cpui` is replaced before the
+/// `leaf-router` prefix inside it.
+fn rename_substitutions(names: &ProjectNames) -> Vec<(&'static str, String)> {
+    vec![
+        ("Leaf Router", names.title.clone()),
+        ("leaf-router-cpui", names.adapter.clone()),
+        ("leaf-router-build", names.build.clone()),
+        ("cargo-leaf", names.cli.clone()),
+        ("leaf-router", names.core.clone()),
+        ("leaf_router_cpui", names.adapter_ident.clone()),
+        ("leaf_router_build", names.build_ident.clone()),
+        ("leaf_router", names.core_ident.clone()),
+    ]
+}
+
+/// Rename the project under `root` to `base`, updating the workspace
+/// manifest, crate manifests and sources, the example, the documentation
+/// site configuration, and the README, then renaming the crate
+/// directories. Returns the paths that were changed or renamed.
+fn rename_in(root: &Path, base: &str) -> Result<Vec<String>, String> {
+    let names = derive_names(base)?;
+    let substitutions = rename_substitutions(&names);
+    let mut changed = Vec::new();
+
+    let mut files: Vec<PathBuf> = vec![
+        root.join("Cargo.toml"),
+        root.join("README.md"),
+        root.join("sites/docs/src/site.config.ts"),
+    ];
+    collect_source_files(&root.join("crates"), &mut files);
+    collect_source_files(&root.join("examples"), &mut files);
+
+    for file in &files {
+        if !file.is_file() {
+            continue;
+        }
+        let text = fs::read_to_string(file).map_err(|e| format!("read {}: {e}", file.display()))?;
+        let mut updated = text.clone();
+        for (from, to) in &substitutions {
+            updated = updated.replace(from, to);
+        }
+        if updated != text {
+            fs::write(file, updated).map_err(|e| format!("write {}: {e}", file.display()))?;
+            changed.push(file.display().to_string());
+        }
+    }
+
+    // Rename crate directories last, after their contents are updated.
+    for (old, new) in [
+        ("leaf-router-cpui", &names.adapter),
+        ("leaf-router-build", &names.build),
+        ("leaf-router", &names.core),
+        ("cargo-leaf", &names.cli),
+    ] {
+        if old == new.as_str() {
+            continue;
+        }
+        let from = root.join("crates").join(old);
+        let to = root.join("crates").join(new);
+        if from.is_dir() {
+            fs::rename(&from, &to)
+                .map_err(|e| format!("rename {} -> {}: {e}", from.display(), to.display()))?;
+            changed.push(format!("{} -> {}", from.display(), to.display()));
+        }
+    }
+    Ok(changed)
+}
+
+/// Collect `.rs` and `Cargo.toml` files below `dir` (skipping build
+/// output) for renaming.
+fn collect_source_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n == "target") {
+                continue;
+            }
+            collect_source_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs")
+            || path.file_name().is_some_and(|n| n == "Cargo.toml")
+        {
+            out.push(path);
+        }
+    }
+}
+
+fn rename_project(args: &[String]) -> ExitCode {
+    let Some(base) = args.first() else {
+        eprintln!("usage: cargo xtask rename <new-name>");
+        return ExitCode::from(2);
+    };
+    match rename_in(&workspace_root(), base) {
+        Ok(changed) => {
+            for entry in &changed {
+                println!("renamed: {entry}");
+            }
+            println!(
+                "rename: project is now \"{base}\" ({} change(s))",
+                changed.len()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("rename: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(root: &Path, relative: &str, body: &str) {
+        let path = root.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, body).unwrap();
+    }
+
+    #[test]
+    fn rename_updates_names_imports_and_directories() {
+        let root =
+            std::env::temp_dir().join(format!("leaf-router-rename-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        write(
+            &root,
+            "Cargo.toml",
+            "[workspace.metadata.leaf-router]\ncore = \"leaf-router\"\nadapter = \"leaf-router-cpui\"\nbuild = \"leaf-router-build\"\ncli = \"cargo-leaf\"\n\n[workspace.dependencies]\nleaf-router = { path = \"crates/leaf-router\" }\nleaf-router-cpui = { path = \"crates/leaf-router-cpui\" }\n",
+        );
+        write(
+            &root,
+            "crates/leaf-router-cpui/Cargo.toml",
+            "[package]\nname = \"leaf-router-cpui\"\n\n[dependencies]\nleaf-router.workspace = true\n",
+        );
+        write(
+            &root,
+            "crates/leaf-router-cpui/src/lib.rs",
+            "pub use leaf_router::Route;\n",
+        );
+        write(
+            &root,
+            "crates/cargo-leaf/Cargo.toml",
+            "[package]\nname = \"cargo-leaf\"\n",
+        );
+        write(
+            &root,
+            "README.md",
+            "# Leaf Router\n\nThe `leaf-router` crate.\n",
+        );
+        write(
+            &root,
+            "sites/docs/src/site.config.ts",
+            "export const siteConfig = { name: 'Leaf Router', crates: { core: 'leaf-router', adapter: 'leaf-router-cpui' } };\n",
+        );
+
+        rename_in(&root, "fern-router").unwrap();
+
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        assert!(manifest.contains("core = \"fern-router\""), "{manifest}");
+        assert!(
+            manifest.contains("fern-router-cpui = { path = \"crates/fern-router-cpui\" }"),
+            "{manifest}"
+        );
+        assert!(
+            root.join("crates/fern-router-cpui/Cargo.toml").exists(),
+            "adapter directory must be renamed"
+        );
+        assert!(
+            root.join("crates/cargo-fern/Cargo.toml").exists(),
+            "CLI directory must be renamed"
+        );
+        let lib_rs = fs::read_to_string(root.join("crates/fern-router-cpui/src/lib.rs")).unwrap();
+        assert_eq!(lib_rs, "pub use fern_router::Route;\n");
+        let readme = fs::read_to_string(root.join("README.md")).unwrap();
+        assert!(readme.starts_with("# Fern Router"), "{readme}");
+        let site_config = fs::read_to_string(root.join("sites/docs/src/site.config.ts")).unwrap();
+        assert!(site_config.contains("name: 'Fern Router'"), "{site_config}");
+        assert!(site_config.contains("core: 'fern-router'"), "{site_config}");
+        assert!(
+            site_config.contains("adapter: 'fern-router-cpui'"),
+            "{site_config}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rename_rejects_invalid_names() {
+        for bad in ["", "Fern", "-fern", "fern-", "fern--router", "fern_router"] {
+            assert!(derive_names(bad).is_err(), "\"{bad}\" must be rejected");
+        }
+        let names = derive_names("fern").unwrap();
+        assert_eq!(names.cli, "cargo-fern");
+        assert_eq!(names.title, "Fern");
+    }
 }

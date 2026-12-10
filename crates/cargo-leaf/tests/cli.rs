@@ -158,3 +158,28 @@ fn cargo_invocation_prefix_is_accepted() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn dev_reports_missing_cargo_watch() {
+    // The development loop delegates to cargo-watch. When it is not
+    // installed, the command must fail with install guidance instead of
+    // starting anything. When it is installed, the command would start a
+    // long-running watcher, so there is nothing safe to assert here.
+    let watch_probe = std::process::Command::new("cargo")
+        .args(["watch", "--version"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    if matches!(watch_probe, Ok(status) if status.success()) {
+        return;
+    }
+    let dir = temp_project("dev");
+    let out = run(&["dev"], &dir);
+    assert!(!out.status.success(), "dev must fail without cargo-watch");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("cargo-watch"),
+        "guidance must name cargo-watch, got: {stderr}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -66,3 +66,9 @@ entries that break compatibility start with `**Breaking**`.
 - Property tests for the core crate: arbitrary input never panics the
   parsers, locations and search parameters round-trip through their
   serialized forms, and history respects its capacity.
+- Development loop and benchmarks: `cargo leaf dev` rebuilds and reruns
+  the application on file changes through the optional `cargo-watch`
+  tool, `cargo xtask rename <name>` renames the crates, imports,
+  documentation constants, and README in one pass, and criterion
+  benchmarks cover location parsing, URL rendering, search-parameter
+  parsing, and navigation application in the core crate.

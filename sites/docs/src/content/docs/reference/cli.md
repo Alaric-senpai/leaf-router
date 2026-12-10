@@ -53,6 +53,17 @@ Problems that do not prevent routing are printed as warnings with a zero exit st
 - no `not_found.rs` page was found (unmatched paths use the generated fallback page);
 - files in the tree that are not recognized route files (`page.rs`, `layout.rs`, `not_found.rs`, `guard.rs`) and will be ignored.
 
+## `cargo leaf dev [-- <cargo arguments>]`
+
+Rebuilds and reruns the application whenever a source file changes, using [`cargo-watch`](https://github.com/cargo-watch/cargo-watch) when it is installed:
+
+```bash
+cargo leaf dev
+cargo leaf dev -- run --release
+```
+
+Arguments after `--` are forwarded to the watched `cargo run` invocation; without them the application is run with `cargo run`. `cargo-watch` stays an optional external tool: when it is not installed, the command fails and prints installation guidance instead of starting anything.
+
 ## See also
 
 - [Quick start](/quick-start/) for creating a project by hand.
