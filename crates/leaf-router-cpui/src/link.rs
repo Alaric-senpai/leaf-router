@@ -2,7 +2,7 @@
 
 use leaf_router::Route;
 
-use crate::compat::{Response, Ui, Widget};
+use cpui::{Response, Ui, Widget};
 
 /// A clickable link to a typed route.
 ///

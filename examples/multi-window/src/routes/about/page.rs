@@ -4,7 +4,7 @@ pub const TITLE: &str = "About";
 
 pub fn page(
     _app: &mut crate::AppState,
-    ui: &mut leaf_router_cpui::Ui<'_>,
+    ui: &mut cpui::Ui<'_>,
     _nav: &leaf_router::Nav,
     _params: &Params<'_>,
 ) {

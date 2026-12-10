@@ -143,3 +143,17 @@ Promote to public docs?
 - Consequences: one queue serves pages, links, and hooks within a frame
   with no borrow conflicts; `Nav` is no longer `Sync` (single-threaded
   rendering, matching CPUI's model).
+
+## D-020: Applications depend on CPUI directly; no re-exports
+- Date: 2026-12-11
+- Status: accepted
+- Context: Re-exporting `cpui::Ui` and related types from
+  `leaf-router-cpui` breaks editor features: go-to-definition, references,
+  and hover land in the adapter instead of the application's CPUI sources.
+- Decision: `leaf-router-cpui` does not re-export CPUI types. Page,
+  layout, and not-found signatures name `cpui::Ui` from the
+  application's own dependency, and generated `render` does the same.
+  Internal adapter code imports `cpui::` directly.
+- Consequences: applications already depend on CPUI for the `App`
+  trait, so nothing new is required of them; editor navigation works
+  against the application's chosen version on every CPUI release.

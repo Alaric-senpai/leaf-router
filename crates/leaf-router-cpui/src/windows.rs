@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use leaf_router::{Nav, Route, Router};
 
-use crate::compat::{Ui, Window};
+use cpui::{Ui, Window};
 
 /// Routers keyed by window identity.
 ///

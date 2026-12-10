@@ -2,7 +2,7 @@ use super::Params;
 use cpui::{Align};
 pub fn page(
     _app: &mut crate::AppState,
-    ui: &mut leaf_router_cpui::Ui<'_>,
+    ui: &mut cpui::Ui<'_>,
     nav: &leaf_router::Nav,
     _params: &Params<'_>,
 ) {

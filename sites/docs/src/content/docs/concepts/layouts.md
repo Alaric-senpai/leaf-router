@@ -9,12 +9,12 @@ use super::Params;
 
 pub fn layout(
     app: &mut crate::AppState,
-    ui: &mut leaf_router_cpui::Ui<'_>,
+    ui: &mut cpui::Ui<'_>,
     nav: &leaf_router::Nav,
     _params: &Params<'_>,
     children: &mut dyn FnMut(
         &mut crate::AppState,
-        &mut leaf_router_cpui::Ui<'_>,
+        &mut cpui::Ui<'_>,
         &leaf_router::Nav,
     ),
 ) {

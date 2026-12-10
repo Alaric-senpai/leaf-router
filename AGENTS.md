@@ -290,7 +290,7 @@ Requirements:
 - Emit `cargo:rerun-if-changed` for the routes directory (and each file), plus `rerun-if-env-changed` for any env override.
 - Emit one `match` in `render(route, app, ui, nav)`; layouts nest via `&mut dyn FnMut` closures with block bodies. Each route renders inside `ui.key(route_key, |ui| { … })`.
 - Generated code is `#![allow(…)]`-scoped, formatted, contains a header comment (generator version, DO-NOT-EDIT), and compiles under `-D warnings`.
-- No dependency on `cpui` in the scanner. The generated code names `cpui::Ui` through a path configured via `leaf_router_cpui` re-exports, so the app's chosen CPUI version is used.
+- No dependency on `cpui` in the scanner. The generated code names `cpui::Ui` directly; applications depend on CPUI themselves, and the adapter works against whichever version the application selected. CPUI types are deliberately not re-exported from `leaf-router-cpui` (keeps language-server navigation pointed at the application's own dependency).
 - Diagnostics use `cargo:warning=` and `compile_error!` with file paths. Never panic on a malformed tree.
 - `route_tree()` debug output is produced by `cargo leaf routes` (same scanner).
 

@@ -5,9 +5,11 @@
 //! newer CPUI versions use their real implementation automatically and 0.1.3
 //! uses the fallback. This avoids version sniffing and works for future minors.
 
-/// CPUI UI type, re-exported so generated route code can name it without
-/// depending on the app's chosen CPUI version directly.
-pub use cpui::Ui;
+// CPUI types are referenced directly rather than re-exported, so that
+// applications depend on the CPUI version they chose themselves. This
+// keeps language-server navigation and version resolution pointed at the
+// application's own `cpui` dependency.
+use cpui::{Options, Response, Ui, Window};
 
 /// Fallback for `Ui::back_pressed`, added in CPUI 0.1.4.
 pub trait BackPressedFallback {
@@ -66,9 +68,6 @@ pub fn restore_scroll(ui: &mut Ui<'_>, area: &Response, offset: f32) {
     ui.set_scroll_offset(area, offset);
 }
 
-/// CPUI widget types used by the adapter's widgets.
-pub use cpui::{Element, Response, Widget};
-
 /// Fallback for `Response::middle_clicked`, added in CPUI 0.1.4.
 pub trait MiddleClickedFallback {
     /// Returns `false` on CPUI versions without the inherent method.
@@ -120,10 +119,6 @@ pub fn poll_back_forward(ui: &Ui<'_>, nav: &leaf_router::Nav) {
         nav.forward();
     }
 }
-
-/// CPUI window identity and options, re-exported for the multi-window
-/// support in [`crate::windows`].
-pub use cpui::{Options, Window};
 
 /// Returns the window currently being built.
 pub fn current_window(ui: &Ui<'_>) -> Window {

@@ -12,4 +12,4 @@ The core crate provides the framework-independent pieces:
 - `Route` — the trait implemented by generated route enums.
 - `ParamMap` and `ParamValue` — untyped parameter access for generic code.
 
-The adapter crate re-exports CPUI's `Ui` type for generated code and hosts rendering integration. See [Generated code](/reference/generated-code/).
+The adapter crate provides the `Link` widget, navigation hooks, window management, and small CPUI helpers. Applications depend on CPUI directly and name `cpui::Ui` in their own code; the adapter does not re-export CPUI types. See [Generated code](/reference/generated-code/).

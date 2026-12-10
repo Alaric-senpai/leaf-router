@@ -93,3 +93,12 @@ entries that break compatibility start with `**Breaking**`.
   take `nav: &Nav` instead of `&mut Nav`, `Router::apply` takes `&Nav`,
   and application wiring simplifies to `Rc::new(Nav::new())` passed
   directly to `render` and `apply`.
+
+### Changed
+
+- **Breaking**: `leaf-router-cpui` no longer re-exports CPUI types.
+  Applications name `cpui::Ui` (and related types from their own `cpui`
+  dependency) in page, layout, and not-found signatures, and generated
+  `render` signatures follow suit. Keeping a single, direct dependency
+  on the application's chosen CPUI version preserves full editor
+  navigation (definitions, references, hover) into CPUI sources.

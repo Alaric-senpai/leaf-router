@@ -310,7 +310,7 @@ pub fn generate(tree: &RouteTree, state_type: &str) -> Result<String, BuildError
     // ---- render ----
     s.push_str("#[allow(clippy::all)]\n");
     s.push_str(&format!(
-        "pub fn render(route: &Route, app: &mut {state_type}, ui: &mut leaf_router_cpui::Ui<'_>, nav: &leaf_router::Nav) {{\n"
+        "pub fn render(route: &Route, app: &mut {state_type}, ui: &mut cpui::Ui<'_>, nav: &leaf_router::Nav) {{\n"
     ));
     s.push_str("    match route {\n");
     for route in &tree.routes {

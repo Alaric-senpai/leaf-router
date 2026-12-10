@@ -392,7 +392,7 @@ fn page_stub(state: &str, path: &Path) -> String {
     };
     let mut body = String::new();
     body.push_str(&format!(
-        "use super::Params;\n\n/// Page for `{pattern}`.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n"
+        "use super::Params;\n\n/// Page for `{pattern}`.\npub fn page(\n    _app: &mut {state},\n    ui: &mut cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n"
     ));
     if params.is_empty() {
         body.push_str("    _params: &Params<'_>,\n) {\n    ui.heading(\"TODO: page title\");\n}\n");
@@ -419,13 +419,13 @@ fn page_stub(state: &str, path: &Path) -> String {
 
 fn layout_stub(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Layout: wraps every page below this folder.\npub fn layout(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n    children: &mut dyn FnMut(&mut {state}, &mut leaf_router_cpui::Ui<'_>, &leaf_router::Nav),\n) {{\n    ui.column().children(|ui| {{\n        children(_app, ui, nav);\n    }});\n}}\n"
+        "use super::Params;\n\n/// Layout: wraps every page below this folder.\npub fn layout(\n    _app: &mut {state},\n    ui: &mut cpui::Ui<'_>,\n    nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n    children: &mut dyn FnMut(&mut {state}, &mut cpui::Ui<'_>, &leaf_router::Nav),\n) {{\n    ui.column().children(|ui| {{\n        children(_app, ui, nav);\n    }});\n}}\n"
     )
 }
 
 fn not_found_stub(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Page shown for unmatched paths.\npub fn not_found(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Page not found\");\n}}\n"
+        "use super::Params;\n\n/// Page shown for unmatched paths.\npub fn not_found(\n    _app: &mut {state},\n    ui: &mut cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Page not found\");\n}}\n"
     )
 }
 
@@ -517,7 +517,7 @@ fn project_main(name: &str, pascal: &str, _state: &str) -> String {
 
 fn project_home_page(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Home page.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Welcome\");\n}}\n"
+        "use super::Params;\n\n/// Home page.\npub fn page(\n    _app: &mut {state},\n    ui: &mut cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Welcome\");\n}}\n"
     )
 }
 

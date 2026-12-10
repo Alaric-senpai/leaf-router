@@ -17,7 +17,7 @@ Translating the title remains your application's responsibility. Because the con
 ```rust
 pub fn page(
     app: &mut crate::AppState,
-    ui: &mut leaf_router_cpui::Ui<'_>,
+    ui: &mut cpui::Ui<'_>,
     _nav: &leaf_router::Nav,
     _params: &Params<'_>,
 ) {
