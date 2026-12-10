@@ -15,9 +15,12 @@ struct HelloApp {
 
 impl App for HelloApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let mut nav = Nav::new();
-        render(self.router.route(), &mut self.state, ui, &mut nav);
-        let _ = self.router.apply_without_guard(&mut nav);
+        let nav = std::rc::Rc::new(std::cell::RefCell::new(Nav::new()));
+        let route = self.router.route().clone();
+        leaf_router_cpui::with_scope(&self.router, nav.clone(), || {
+            render(&route, &mut self.state, ui, &mut nav.borrow_mut());
+        });
+        let _ = self.router.apply_without_guard(&mut nav.borrow_mut());
     }
 }
 

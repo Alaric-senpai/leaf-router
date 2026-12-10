@@ -32,6 +32,11 @@ entries that break compatibility start with `**Breaking**`.
   pathname, route parameters, search parameters, selected layout
   segment, navigation state, and route and layout state during
   rendering. Hooks return `None` outside a rendering scope.
+- Link widget and back/forward input (`leaf-router-cpui`): a `Link<R>` widget
+  with push, replace, keep-state, and exact-active options that queues navigation
+  through the hook scope, highlights the active route, and treats modified clicks
+  as navigation in the current window; `poll_back_forward` queues back and
+  forward intents from platform input where available.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI

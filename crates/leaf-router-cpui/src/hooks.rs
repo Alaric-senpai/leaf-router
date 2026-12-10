@@ -58,6 +58,14 @@ fn current() -> Option<Rc<HookData>> {
     CURRENT.with(|current| current.borrow().clone())
 }
 
+/// Returns the shared navigation queue for the current scope, if any.
+///
+/// Widgets rendered inside a scope use this to queue navigation without
+/// taking an explicit navigation parameter.
+pub(crate) fn current_nav() -> Option<Rc<RefCell<Nav>>> {
+    current().map(|data| data.nav.clone())
+}
+
 /// Runs `f` with rendering hooks installed for `router` and `nav`.
 ///
 /// The previous scope, if any, is restored afterwards, so scopes may nest.

@@ -1,4 +1,4 @@
-//! Single boundary between the adapter and CPUI (D-005).
+//! Single boundary between the adapter and CPUI.
 //!
 //! For APIs added after 0.1.3 we define extension traits with a safe fallback.
 //! Rust prefers an inherent method over a trait method with the same name, so
@@ -46,3 +46,52 @@ pub trait SetScrollOffsetFallback {
 }
 
 impl SetScrollOffsetFallback for cpui::Ui<'_> {}
+
+/// CPUI widget types used by the adapter's widgets.
+pub use cpui::{Element, Response, Widget};
+
+/// Fallback for `Response::middle_clicked`, added in CPUI 0.1.4.
+pub trait MiddleClickedFallback {
+    /// Returns `false` on CPUI versions without the inherent method.
+    fn middle_clicked(&self) -> bool {
+        false
+    }
+}
+
+impl MiddleClickedFallback for Response {}
+
+/// Outcome of showing a link-styled button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinkOutcome {
+    /// Whether the button was clicked.
+    pub clicked: bool,
+    /// Whether the click was modified with the command key or a middle click.
+    pub modified: bool,
+}
+
+/// Shows a button in link style (or primary style when `active`) and
+/// reports whether it was clicked. All CPUI interaction for links is
+/// funnelled through this helper so version differences stay in one place.
+pub fn show_link_button(ui: &mut Ui<'_>, label: &str, active: bool) -> (LinkOutcome, Response) {
+    let element = ui.button(label);
+    let element = if active {
+        element.primary()
+    } else {
+        element.link()
+    };
+    let response = element.response();
+    let clicked = response.clicked();
+    let modified = clicked && (ui.input().command || response.middle_clicked());
+    (LinkOutcome { clicked, modified }, response)
+}
+
+/// Queues back or forward navigation when the corresponding input is
+/// reported on CPUI versions that provide it. On older versions this is
+/// a no-op and applications bind back and forward to actions instead.
+pub fn poll_back_forward(ui: &Ui<'_>, nav: &mut leaf_router::Nav) {
+    if ui.back_pressed() {
+        nav.back();
+    } else if ui.forward_pressed() {
+        nav.forward();
+    }
+}
