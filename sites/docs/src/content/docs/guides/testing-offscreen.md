@@ -11,4 +11,6 @@ ctx.frame(&mut target, &mut app);
 let pixels = target.snapshot();
 ```
 
-Simulate pointer input through the context input state between frames to exercise clicks, then assert on the router's route, location, and history. This is also the harness used to verify steady-state frames stay allocation-free and idle frames stay idle.
+Each `ctx.frame` call returns a `FrameOutput` describing that frame: `drawn` reports whether pixels were produced, and `repaint` reports whether another frame was requested. `target.snapshot()` returns the rendered pixels for pixel-level assertions. After driving frames, assert on the router's route, location, and history.
+
+To verify steady-state rendering, warm up the context with several frames so CPUI fills its caches, then count allocations while rendering stable frames. A test-only counting allocator in the test binary can record allocations: render warmup frames, reset the counter, render further unchanged frames, and assert the count stays at zero together with `repaint == false` and an unchanged router generation. The steady-state test in this repository follows exactly that pattern and covers an empty interface, a static text interface, and a hook-scoped interface.

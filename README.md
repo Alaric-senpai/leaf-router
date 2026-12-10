@@ -96,7 +96,7 @@ and a not-found page).
 | Crate | Purpose |
 |---|---|
 | `leaf-router` | Core routing: location, search params, history, navigation intents, and the router. Zero dependencies and no CPUI dependency. |
-| `leaf-router-cpui` | CPUI adapter: rendering integration and the compatibility layer across CPUI versions. Supports every published CPUI from 0.1.3 upward. |
+| `leaf-router-cpui` | CPUI adapter: rendering integration, hooks, the Link widget, and the compatibility layer across CPUI versions. Supports every published CPUI from 0.1.3 upward. |
 | `leaf-router-build` | Build-time route scanner and code generator, used from your app's `build.rs`. |
 | `cargo-leaf` | Command-line tooling for Leaf Router projects (`cargo leaf …`). |
 
