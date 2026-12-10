@@ -49,3 +49,4 @@ iOS and Android support a single window: CPUI ignores open-window requests there
 
 - [Navigation](/concepts/navigation/) for queued intents and `Link` options.
 - [State](/concepts/state/) for route and layout state, which is scoped per router and therefore per window.
+- The `examples/multi-window` application in the repository demonstrates per-window routers and new-window links.

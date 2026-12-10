@@ -1,0 +1,17 @@
+[package]
+name = "leaf-example-multi-window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# The example links CPUI directly, so it inherits CPUI's MSRV.
+rust-version = "1.89"
+publish = false
+description = "Multiple windows example: one independent router per window"
+
+[dependencies]
+leaf-router.workspace = true
+leaf-router-cpui.workspace = true
+cpui.workspace = true
+
+[build-dependencies]
+leaf-router-build.workspace = true

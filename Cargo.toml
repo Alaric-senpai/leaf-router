@@ -11,6 +11,7 @@ members = [
     "crates/leaf-router-build",
     "crates/cargo-leaf",
     "examples/hello",
+    "examples/multi-window",
     "xtask",
 ]
 resolver = "3"

@@ -1378,6 +1378,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "leaf-example-multi-window"
+version = "0.1.0"
+dependencies = [
+ "cpui",
+ "leaf-router",
+ "leaf-router-build",
+ "leaf-router-cpui",
+]
+
+[[package]]
 name = "leaf-router"
 version = "0.1.0"
 dependencies = [

@@ -8,8 +8,7 @@ entries that break compatibility start with `**Breaking**`.
 
 ### Added
 
-- Repository foundation: a workspace with four crates (`leaf-router`,
-  `leaf-router-cpui`, `leaf-router-build`, `cargo-leaf`), `cargo xtask`
+- Repository foundation: a workspace with four crates (`leaf-router`,`leaf-router-cpui`, `leaf-router-build`, `cargo-leaf`), `cargo xtask`
   helpers, verified CPUI capability and version tables under `compat/`,
   CI workflows, and the documentation site under `sites/docs/`.
 - Core crate (`leaf-router`): `Location` with strict path
@@ -72,3 +71,6 @@ entries that break compatibility start with `**Breaking**`.
   documentation constants, and README in one pass, and criterion
   benchmarks cover location parsing, URL rendering, search-parameter
   parsing, and navigation application in the core crate.
+- Multiple windows example (`examples/multi-window`): a runnable app with
+  one independent router per window, including a link that opens its target
+  in a new window. Builds and type-checks against CPUI 0.1.3 and 0.2.1.
