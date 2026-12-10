@@ -11,24 +11,18 @@ fn main() -> ExitCode {
         Some("ai-docs-init") => ai_docs_init(),
         Some("docs-check") => docs_check(),
         Some("rename") => {
-            eprintln!("xtask rename: not implemented yet (Phase 0 stub)");
+            eprintln!("xtask rename: not implemented yet");
             ExitCode::from(2)
         }
         Some("compat") => compat_harness(&args[1..]),
-        Some("size") => {
-            eprintln!("xtask size: not implemented yet (Phase 0 stub)");
-            ExitCode::from(2)
-        }
-        Some("release-check") => {
-            eprintln!("xtask release-check: not implemented yet (Phase 0 stub)");
-            ExitCode::from(2)
-        }
+        Some("size") => size_check(&args[1..]),
+        Some("release-check") => release_check(&args[1..]),
         Some("docs-snippets") => {
-            eprintln!("xtask docs-snippets: not implemented yet (Phase 0 stub)");
+            eprintln!("xtask docs-snippets: not implemented yet");
             ExitCode::from(2)
         }
         Some("screenshots") => {
-            eprintln!("xtask screenshots: not implemented yet (Phase 0 stub)");
+            eprintln!("xtask screenshots: not implemented yet");
             ExitCode::from(2)
         }
         _ => {
@@ -139,12 +133,12 @@ fn docs_check() -> ExitCode {
     }
 }
 
-/// Minimal Phase 0 compat harness: for each CPUI version, generate a
-/// throwaway project under `compat/.work/hello-<v>` that depends on the
-/// local `leaf-router-cpui` and pins `cpui` precisely, then `cargo check`
-/// it and assert exactly one `cpui` version is in the tree.
-/// Usage: `cargo xtask compat [0.1.3 ...]` (`--canary` accepted, ignored
-/// in Phase 0; `git:dev` is exercised by canary.yml, not here).
+/// Compatibility harness: for each CPUI version, generate a throwaway
+/// project under `compat/.work/hello-<v>` that depends on the local
+/// `leaf-router-cpui` and pins `cpui` precisely, then `cargo check` it
+/// and assert exactly one `cpui` version is in the tree.
+/// Usage: `cargo xtask compat [0.1.3 ...]` (`--canary` is accepted;
+/// `git:dev` is exercised by the canary workflow, not here).
 fn compat_harness(args: &[String]) -> ExitCode {
     let root = workspace_root();
     let explicit: Vec<&str> = args
@@ -275,6 +269,152 @@ fn cpui_versions(dir: &Path) -> std::collections::BTreeSet<String> {
         }
     }
     found
+}
+
+/// Measured size of the CPUI hello example with the recommended release
+/// profile (`lto = "fat"`, `codegen-units = 1`, `strip = true`,
+/// `panic = "abort"`): cpui 0.2.1, Linux x86_64, rustc 1.98.1.
+/// See `compat/README.md`.
+const HELLO_BASELINE_BYTES: u64 = 8_499_840;
+
+/// Maximum permitted growth over the baseline, in basis points
+/// (10_000 basis points = 100%).
+const SIZE_BUDGET_BASIS_POINTS: i128 = 1_000;
+
+/// Report the size of a release binary against the hello-example
+/// baseline. Usage: `cargo xtask size [path-to-binary]`. Without an
+/// argument, the reference project under `compat/.work/size-hello-0.2.1`
+/// is built if its binary is missing.
+fn size_check(args: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let project = root.join("compat/.work/size-hello-0.2.1");
+    let binary = match args.first() {
+        Some(path) => PathBuf::from(path),
+        None => project.join("target/release/size-hello"),
+    };
+    if args.is_empty() && !binary.exists() && project.join("Cargo.toml").exists() {
+        println!("size: building reference hello example ...");
+        let build = Command::new("cargo")
+            .args(["build", "--release"])
+            .current_dir(&project)
+            .status();
+        if !matches!(build, Ok(s) if s.success()) {
+            eprintln!("size: FAIL could not build the reference hello example");
+            return ExitCode::FAILURE;
+        }
+    }
+    let size = match fs::metadata(&binary) {
+        Ok(meta) => meta.len(),
+        Err(e) => {
+            eprintln!(
+                "size: FAIL {}: {e} (build the reference example under \
+                 compat/.work/size-hello-0.2.1 first, or pass a binary path)",
+                binary.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    let baseline = HELLO_BASELINE_BYTES as i128;
+    let delta_bp = (size as i128 - baseline) * 10_000 / baseline;
+    let sign = if delta_bp >= 0 { "+" } else { "-" };
+    let abs = delta_bp.abs();
+    println!(
+        "size: {} = {size} bytes (baseline {HELLO_BASELINE_BYTES} bytes, \
+         delta {sign}{}.{:02}%)",
+        binary.display(),
+        abs / 100,
+        abs % 100
+    );
+    if delta_bp <= SIZE_BUDGET_BASIS_POINTS {
+        println!("size: PASS");
+        ExitCode::SUCCESS
+    } else {
+        eprintln!(
+            "size: FAIL exceeds {}% budget over baseline",
+            SIZE_BUDGET_BASIS_POINTS / 100
+        );
+        ExitCode::FAILURE
+    }
+}
+
+/// Run the checks required before a release: formatting, clippy, tests,
+/// documentation references, the compatibility matrix, and the size
+/// budget. Usage: `cargo xtask release-check [--skip-compat] [--skip-size]`.
+fn release_check(args: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let mut all_ok = true;
+
+    let mut step = |name: &str, cmd: &mut Command| {
+        print!("release-check: {name} ... ");
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        let ok = matches!(cmd.status(), Ok(s) if s.success());
+        println!("{}", if ok { "PASS" } else { "FAIL" });
+        all_ok &= ok;
+    };
+
+    step(
+        "formatting",
+        Command::new("cargo")
+            .args(["fmt", "--all", "--check"])
+            .current_dir(&root),
+    );
+    step(
+        "clippy",
+        Command::new("cargo")
+            .args([
+                "clippy",
+                "--workspace",
+                "--all-targets",
+                "--",
+                "-D",
+                "warnings",
+            ])
+            .current_dir(&root),
+    );
+    step(
+        "tests",
+        Command::new("cargo")
+            .args(["test", "--workspace"])
+            .current_dir(&root),
+    );
+
+    print!("release-check: documentation references ... ");
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    let docs_ok = docs_check() == ExitCode::SUCCESS;
+    println!("{}", if docs_ok { "PASS" } else { "FAIL" });
+    all_ok &= docs_ok;
+
+    if args.iter().any(|a| a == "--skip-compat") {
+        println!("release-check: compatibility matrix skipped (--skip-compat)");
+    } else {
+        let ok = compat_harness(&[]) == ExitCode::SUCCESS;
+        println!(
+            "release-check: compatibility matrix {}",
+            if ok { "PASS" } else { "FAIL" }
+        );
+        all_ok &= ok;
+    }
+
+    if args.iter().any(|a| a == "--skip-size") {
+        println!("release-check: size budget skipped (--skip-size)");
+    } else {
+        let ok = size_check(&[]) == ExitCode::SUCCESS;
+        println!(
+            "release-check: size budget {}",
+            if ok { "PASS" } else { "FAIL" }
+        );
+        all_ok &= ok;
+    }
+
+    if all_ok {
+        println!("release-check: PASS");
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("release-check: FAIL");
+        ExitCode::FAILURE
+    }
 }
 
 fn is_ignored(root: &Path, path: &str) -> bool {

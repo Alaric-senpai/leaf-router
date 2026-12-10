@@ -58,3 +58,8 @@ entries that break compatibility start with `**Breaking**`.
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI
   0.1.3 and 0.2.1.
+- Workspace automation: `cargo xtask size` reports a release binary's
+  size against the measured CPUI hello-example baseline and enforces a
+  10% growth budget, and `cargo xtask release-check` runs formatting,
+  clippy, tests, documentation-link checks, the CPUI compatibility
+  matrix, and the size budget as a single release gate.
