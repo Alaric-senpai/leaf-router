@@ -10,6 +10,7 @@ members = [
     "crates/leaf-router-cpui",
     "crates/leaf-router-build",
     "crates/cargo-leaf",
+    "examples/hello",
     "xtask",
 ]
 resolver = "3"

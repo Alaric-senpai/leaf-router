@@ -5,6 +5,10 @@
 //! newer CPUI versions use their real implementation automatically and 0.1.3
 //! uses the fallback. This avoids version sniffing and works for future minors.
 
+/// CPUI UI type, re-exported so generated route code can name it without
+/// depending on the app's chosen CPUI version directly.
+pub use cpui::Ui;
+
 /// Fallback for `Ui::back_pressed`, added in CPUI 0.1.4.
 pub trait BackPressedFallback {
     /// Returns `false` on CPUI versions without the inherent method.

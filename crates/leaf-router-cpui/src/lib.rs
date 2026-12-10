@@ -7,3 +7,5 @@
 //! shadowing before version-gated `cfg` is considered.
 
 pub mod compat;
+
+pub use compat::Ui;

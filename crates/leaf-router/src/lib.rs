@@ -59,12 +59,14 @@ pub use search_params::SearchParams;
 ///
 /// The generated file is emitted to `OUT_DIR/leaf_routes.rs` by
 /// `leaf-router-build` and provides the `Route` enum, `render`, and
-/// per-route `Params` types. This macro expands to an `include!` of
-/// that file; it only works in a crate whose `build.rs` ran the
-/// builder.
+/// per-route `Params` types. This macro wraps the generated file in a
+/// private module and re-exports `Route` and `render`; a bare
+/// `include!` cannot be produced by another item macro. Invoke it
+/// with braces, e.g. `leaf_router::include_routes!{}`. It only works
+/// in a crate whose `build.rs` ran the builder.
 #[macro_export]
 macro_rules! include_routes {
     () => {
-        include!(concat!(env!("OUT_DIR"), "/leaf_routes.rs"))
+        include!(concat!(env!("OUT_DIR"), "/leaf_routes.rs"));
     };
 }
