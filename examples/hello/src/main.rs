@@ -1,6 +1,6 @@
 //! Minimal hello example: a file-based router with three pages.
 
-use cpui::{App, Options, Ui};
+use cpui::{App, Appearance, Options, Ui};
 use leaf_router::{Nav, Router};
 
 /// Application state owned by the app, passed to every page and layout.
@@ -16,13 +16,13 @@ struct HelloApp {
 // docs:start app-wiring
 impl App for HelloApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let nav = std::rc::Rc::new(std::cell::RefCell::new(Nav::new()));
+        let nav = std::rc::Rc::new(Nav::new());
         let route = self.router.route().clone();
         leaf_router_cpui::with_scope(&self.router, nav.clone(), || {
-            render(&route, &mut self.state, ui, &mut nav.borrow_mut());
+            render(&route, &mut self.state, ui, &nav);
         });
         let HelloApp { state, router } = self;
-        let _ = router.apply(&mut nav.borrow_mut(), |to| guard(state, to));
+        let _ = router.apply(&nav, |to| guard(state, to));
     }
 }
 // docs:end app-wiring
@@ -45,8 +45,11 @@ fn main() -> Result<(), cpui::Error> {
         return screenshot(out, route);
     }
     let router = Router::from_path("/").expect("initial path is valid");
+    let options = Options::new("Leaf router example")
+        .appearance(Appearance::Dark)
+        .decorations(false);
     cpui::run(
-        Options::new("Leaf Router Hello"),
+        options,
         HelloApp {
             state: AppState,
             router,

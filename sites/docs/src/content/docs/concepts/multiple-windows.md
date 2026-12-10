@@ -19,8 +19,8 @@ impl cpui::App for App {
         // Render the current window's route with `router` and the
         // usual scoped navigation queue, then apply its intents.
         // Before applying, consume any new-window request:
-        self.routers.open_queued(ui, &mut nav);
-        router.apply_without_guard(&mut nav);
+        self.routers.open_queued(ui, &nav);
+        router.apply_without_guard(&nav);
     }
 }
 ```

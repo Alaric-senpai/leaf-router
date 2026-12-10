@@ -392,7 +392,7 @@ fn page_stub(state: &str, path: &Path) -> String {
     };
     let mut body = String::new();
     body.push_str(&format!(
-        "use super::Params;\n\n/// Page for `{pattern}`.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &mut leaf_router::Nav,\n"
+        "use super::Params;\n\n/// Page for `{pattern}`.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n"
     ));
     if params.is_empty() {
         body.push_str("    _params: &Params<'_>,\n) {\n    ui.heading(\"TODO: page title\");\n}\n");
@@ -419,13 +419,13 @@ fn page_stub(state: &str, path: &Path) -> String {
 
 fn layout_stub(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Layout: wraps every page below this folder.\npub fn layout(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    nav: &mut leaf_router::Nav,\n    _params: &Params<'_>,\n    children: &mut dyn FnMut(&mut {state}, &mut leaf_router_cpui::Ui<'_>, &mut leaf_router::Nav),\n) {{\n    ui.column().children(|ui| {{\n        children(_app, ui, nav);\n    }});\n}}\n"
+        "use super::Params;\n\n/// Layout: wraps every page below this folder.\npub fn layout(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n    children: &mut dyn FnMut(&mut {state}, &mut leaf_router_cpui::Ui<'_>, &leaf_router::Nav),\n) {{\n    ui.column().children(|ui| {{\n        children(_app, ui, nav);\n    }});\n}}\n"
     )
 }
 
 fn not_found_stub(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Page shown for unmatched paths.\npub fn not_found(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &mut leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Page not found\");\n}}\n"
+        "use super::Params;\n\n/// Page shown for unmatched paths.\npub fn not_found(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Page not found\");\n}}\n"
     )
 }
 
@@ -511,13 +511,13 @@ fn project_build_script(state: &str) -> String {
 
 fn project_main(name: &str, pascal: &str, _state: &str) -> String {
     format!(
-        "//! {name}: a Leaf Router application.\n\nuse cpui::{{App, Options, Ui}};\nuse leaf_router::{{Nav, Router}};\n\n/// Application state owned by the app, passed to every page and layout.\npub struct AppState;\n\nleaf_router::include_routes! {{}}\n\nstruct {pascal}App {{\n    state: AppState,\n    router: Router<Route>,\n}}\n\nimpl App for {pascal}App {{\n    fn ui(&mut self, ui: &mut Ui<'_>) {{\n        let nav = std::rc::Rc::new(std::cell::RefCell::new(Nav::new()));\n        let route = self.router.route().clone();\n        leaf_router_cpui::with_scope(&self.router, nav.clone(), || {{\n            render(&route, &mut self.state, ui, &mut nav.borrow_mut());\n        }});\n        let _ = self.router.apply_without_guard(&mut nav.borrow_mut());\n    }}\n}}\n\nfn main() -> Result<(), cpui::Error> {{\n    let router = Router::from_path(\"/\").expect(\"initial path is valid\");\n    cpui::run(\n        Options::new(\"{name}\"),\n        {pascal}App {{\n            state: AppState,\n            router,\n        }},\n    )\n}}\n"
+        "//! {name}: a Leaf Router application.\n\nuse cpui::{{App, Options, Ui}};\nuse leaf_router::{{Nav, Router}};\n\n/// Application state owned by the app, passed to every page and layout.\npub struct AppState;\n\nleaf_router::include_routes! {{}}\n\nstruct {pascal}App {{\n    state: AppState,\n    router: Router<Route>,\n}}\n\nimpl App for {pascal}App {{\n    fn ui(&mut self, ui: &mut Ui<'_>) {{\n        let nav = std::rc::Rc::new(Nav::new());\n        let route = self.router.route().clone();\n        leaf_router_cpui::with_scope(&self.router, nav.clone(), || {{\n            render(&route, &mut self.state, ui, &nav);\n        }});\n        let _ = self.router.apply_without_guard(&nav);\n    }}\n}}\n\nfn main() -> Result<(), cpui::Error> {{\n    let router = Router::from_path(\"/\").expect(\"initial path is valid\");\n    cpui::run(\n        Options::new(\"{name}\"),\n        {pascal}App {{\n            state: AppState,\n            router,\n        }},\n    )\n}}\n"
     )
 }
 
 fn project_home_page(state: &str) -> String {
     format!(
-        "use super::Params;\n\n/// Home page.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &mut leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Welcome\");\n}}\n"
+        "use super::Params;\n\n/// Home page.\npub fn page(\n    _app: &mut {state},\n    ui: &mut leaf_router_cpui::Ui<'_>,\n    _nav: &leaf_router::Nav,\n    _params: &Params<'_>,\n) {{\n    ui.heading(\"Welcome\");\n}}\n"
     )
 }
 

@@ -48,7 +48,7 @@ fn router_at(path: &str) -> Router<TestRoute> {
     Router::<TestRoute>::from_path(path).expect("valid test path")
 }
 
-fn navigate(router: &mut Router<TestRoute>, nav: &mut Nav) {
+fn navigate(router: &mut Router<TestRoute>, nav: &Nav) {
     assert!(router.apply_without_guard(nav));
 }
 
@@ -65,15 +65,15 @@ fn route_state_persists_within_same_route() {
 #[test]
 fn route_state_resets_after_leaving_and_returning() {
     let mut router = router_at("/");
-    let mut nav = Nav::new();
+    let nav = Nav::new();
 
     let first = router.route_state(Vec::<String>::new);
     first.borrow_mut().push("home".to_string());
 
     nav.push_path("/about").expect("valid path");
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
     nav.push_path("/").expect("valid path");
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
 
     let second = router.route_state(Vec::<String>::new);
     assert!(!Rc::ptr_eq(first.inner(), second.inner()));
@@ -83,11 +83,11 @@ fn route_state_resets_after_leaving_and_returning() {
 #[test]
 fn route_state_resets_when_params_change() {
     let mut router = router_at("/users/1");
-    let mut nav = Nav::new();
+    let nav = Nav::new();
 
     let first = router.route_state(|| "one".to_string());
     nav.push_path("/users/2").expect("valid path");
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
 
     let second = router.route_state(|| "fresh".to_string());
     assert!(!Rc::ptr_eq(first.inner(), second.inner()));
@@ -97,11 +97,11 @@ fn route_state_resets_when_params_change() {
 #[test]
 fn keep_state_navigation_carries_route_state() {
     let mut router = router_at("/users/1");
-    let mut nav = Nav::new();
+    let nav = Nav::new();
 
     let first = router.route_state(|| 7_u32);
     nav.push_path_keep_state("/users/2").expect("valid path");
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
 
     let second = router.route_state(|| 0_u32);
     assert!(Rc::ptr_eq(first.inner(), second.inner()));
@@ -111,11 +111,11 @@ fn keep_state_navigation_carries_route_state() {
 #[test]
 fn refresh_remounts_route_state() {
     let mut router = router_at("/");
-    let mut nav = Nav::new();
+    let nav = Nav::new();
 
     let first = router.route_state(|| 3_u32);
     nav.refresh();
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
 
     let second = router.route_state(|| 9_u32);
     assert!(!Rc::ptr_eq(first.inner(), second.inner()));
@@ -125,11 +125,11 @@ fn refresh_remounts_route_state() {
 #[test]
 fn layout_state_persists_across_route_changes() {
     let mut router = router_at("/");
-    let mut nav = Nav::new();
+    let nav = Nav::new();
 
     let first = router.layout_state("root-layout", || vec!["shell".to_string()]);
     nav.push_path("/about").expect("valid path");
-    navigate(&mut router, &mut nav);
+    navigate(&mut router, &nav);
 
     let second = router.layout_state("root-layout", Vec::<String>::new);
     assert!(Rc::ptr_eq(first.inner(), second.inner()));

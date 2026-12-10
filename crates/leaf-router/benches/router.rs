@@ -88,9 +88,9 @@ fn bench_router_apply_push(criterion: &mut Criterion) {
         bencher.iter_batched(
             || Router::<BenchRoute>::from_path("/").expect("valid initial path"),
             |mut router| {
-                let mut nav = Nav::new();
+                let nav = Nav::new();
                 let _ = nav.push_path("/users/42");
-                let applied = router.apply_without_guard(&mut nav);
+                let applied = router.apply_without_guard(&nav);
                 criterion::black_box((applied, router.route().clone()));
             },
             criterion::BatchSize::SmallInput,

@@ -1,5 +1,4 @@
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -65,7 +64,7 @@ enum Mode {
 
 struct TestApp {
     router: Router<TestRoute>,
-    nav: Rc<RefCell<Nav>>,
+    nav: Rc<Nav>,
     mode: Mode,
 }
 
@@ -99,7 +98,7 @@ fn measure(mode: Mode) -> Measurement {
     let mut target = Offscreen::new(800.0, 600.0, 1.0).expect("offscreen");
     let mut app = TestApp {
         router: Router::<TestRoute>::from_path("/").expect("router"),
-        nav: Rc::new(RefCell::new(Nav::new())),
+        nav: Rc::new(Nav::new()),
         mode,
     };
     // Warm-up frames fill the renderer's internal caches, so the measured

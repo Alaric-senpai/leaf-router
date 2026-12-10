@@ -113,21 +113,21 @@ fn router_tracks_and_restores_scroll_across_navigation() {
     router.set_current_scroll_offset(64.0);
     assert_eq!(router.current_scroll_offset(), 64.0);
 
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.push_path("/users/5").expect("valid path");
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.current_scroll_offset(), 0.0);
 
     router.set_current_scroll_offset(12.0);
 
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.back();
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.current_scroll_offset(), 64.0);
 
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.refresh();
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(
         router.current_scroll_offset(),
         64.0,

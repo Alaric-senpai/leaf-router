@@ -82,3 +82,14 @@ entries that break compatibility start with `**Breaking**`.
   example offscreen and writes PNG images of its home and about pages,
   so the pictures on the documentation site are generated rather than
   captured by hand.
+
+### Fixed
+
+- **Breaking**: clicking a `Link` while the examples' frame wiring was
+  used panicked because the navigation queue was already borrowed for the
+  duration of rendering. The queue is now interior-mutable and shared by
+  reference (`Rc<Nav>`), so pages, links, and hooks queue intents during
+  the same render without conflicting borrows. Page and layout signatures
+  take `nav: &Nav` instead of `&mut Nav`, `Router::apply` takes `&Nav`,
+  and application wiring simplifies to `Rc::new(Nav::new())` passed
+  directly to `render` and `apply`.

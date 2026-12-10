@@ -1,0 +1,47 @@
+{
+  // Each entry requires name and command; args, cwd, and env are optional.
+  "configurations": [
+    {
+      "name": "run cargo-leaf",
+      "command": "cargo run -p cargo-leaf",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "run leaf-example-hello",
+      "command": "cargo run -p leaf-example-hello",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "run leaf-example-multi-window",
+      "command": "cargo run -p leaf-example-multi-window",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "run xtask",
+      "command": "cargo run -p xtask",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "check",
+      "command": "cargo check",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "test",
+      "command": "cargo test",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    }
+  ]
+}

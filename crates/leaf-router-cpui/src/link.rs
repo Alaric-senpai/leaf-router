@@ -121,11 +121,9 @@ impl<R: Route> Widget for Link<R> {
                 // application to open the target in its own window;
                 // the current window does not navigate.
                 if let Some(nav) = crate::hooks::current_nav() {
-                    let mut nav = nav.borrow_mut();
                     let _ = nav.open_new_window_path(&target_path);
                 }
             } else if let Some(nav) = crate::hooks::current_nav() {
-                let mut nav = nav.borrow_mut();
                 match (self.replace, self.keep_state) {
                     (true, true) => {
                         let _ = nav.replace_path_keep_state(&target_path);

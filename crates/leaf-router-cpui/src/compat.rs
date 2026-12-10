@@ -113,7 +113,7 @@ pub fn set_title(ui: &mut Ui<'_>, title: &str) {
 /// Queues back or forward navigation when the corresponding input is
 /// reported on CPUI versions that provide it. On older versions this is
 /// a no-op and applications bind back and forward to actions instead.
-pub fn poll_back_forward(ui: &Ui<'_>, nav: &mut leaf_router::Nav) {
+pub fn poll_back_forward(ui: &Ui<'_>, nav: &leaf_router::Nav) {
     if ui.back_pressed() {
         nav.back();
     } else if ui.forward_pressed() {

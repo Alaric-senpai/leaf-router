@@ -7,11 +7,11 @@
 //! Typical application glue, once per frame:
 //!
 //! ```text
-//! let nav = Rc::new(RefCell::new(Nav::new()));
+//! let nav = Rc::new(Nav::new());
 //! with_scope(&self.router, nav.clone(), || {
-//!     render(self.router.route(), &mut self.state, ui, &mut nav.borrow_mut());
+//!     render(self.router.route(), &mut self.state, ui, &nav);
 //! });
-//! self.router.apply_without_guard(&mut nav.borrow_mut());
+//! self.router.apply_without_guard(&nav);
 //! ```
 //!
 //! Storing the navigation queue in application state and reusing it across
@@ -28,7 +28,7 @@ use leaf_router::{Nav, ParamMap, Route, Router, SearchParams, State, StateStore}
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<HookData>>> = const { RefCell::new(None) };
-    static CURRENT_NAV: RefCell<Option<Rc<RefCell<Nav>>>> = const { RefCell::new(None) };
+    static CURRENT_NAV: RefCell<Option<Rc<Nav>>> = const { RefCell::new(None) };
     static CACHE: RefCell<Option<Rc<HookData>>> = const { RefCell::new(None) };
 }
 
@@ -53,7 +53,7 @@ impl HookData {
 /// Restores the previous scope when dropped, including on panic unwind.
 struct ScopeGuard {
     previous: Option<Rc<HookData>>,
-    previous_nav: Option<Rc<RefCell<Nav>>>,
+    previous_nav: Option<Rc<Nav>>,
 }
 
 impl Drop for ScopeGuard {
@@ -84,7 +84,7 @@ pub(crate) fn with_current<R>(f: impl FnOnce(&HookData) -> R) -> Option<R> {
 ///
 /// Widgets rendered inside a scope use this to queue navigation without
 /// taking an explicit navigation parameter.
-pub(crate) fn current_nav() -> Option<Rc<RefCell<Nav>>> {
+pub(crate) fn current_nav() -> Option<Rc<Nav>> {
     CURRENT_NAV.with(|current| current.borrow().clone())
 }
 
@@ -137,11 +137,7 @@ fn snapshot<R: Route>(router: &Router<R>) -> Rc<HookData> {
 /// The previous scope, if any, is restored afterwards, so scopes may nest.
 /// Navigation queued through the hooks lands in the shared `nav`, which the
 /// caller applies after rendering with the router.
-pub fn with_scope<R: Route, T>(
-    router: &Router<R>,
-    nav: Rc<RefCell<Nav>>,
-    f: impl FnOnce() -> T,
-) -> T {
+pub fn with_scope<R: Route, T>(router: &Router<R>, nav: Rc<Nav>, f: impl FnOnce() -> T) -> T {
     let previous = CURRENT.with(|current| current.borrow_mut().take());
     let previous_nav = CURRENT_NAV.with(|current| current.borrow_mut().take());
     let data = snapshot(router);
@@ -165,7 +161,7 @@ pub fn with_scope<R: Route, T>(
 #[derive(Clone)]
 pub struct RouterHandle {
     data: Rc<HookData>,
-    nav: Rc<RefCell<Nav>>,
+    nav: Rc<Nav>,
 }
 
 impl RouterHandle {
@@ -206,37 +202,37 @@ impl RouterHandle {
 
     /// Queues a navigation to `path` (see `leaf_router::Nav::push_path`).
     pub fn push_path(&self, path: &str) -> Result<(), leaf_router::RouteError> {
-        self.nav.borrow_mut().push_path(path)
+        self.nav.push_path(path)
     }
 
     /// Queues a navigation to a typed route.
     pub fn push<R: Route>(&self, route: &R) {
-        self.nav.borrow_mut().push(route);
+        self.nav.push(route);
     }
 
     /// Queues replacing the current history entry with `path`.
     pub fn replace_path(&self, path: &str) -> Result<(), leaf_router::RouteError> {
-        self.nav.borrow_mut().replace_path(path)
+        self.nav.replace_path(path)
     }
 
     /// Queues moving one entry back in history.
     pub fn back(&self) {
-        self.nav.borrow_mut().back();
+        self.nav.back();
     }
 
     /// Queues moving one entry forward in history.
     pub fn forward(&self) {
-        self.nav.borrow_mut().forward();
+        self.nav.forward();
     }
 
     /// Queues remounting the current route.
     pub fn refresh(&self) {
-        self.nav.borrow_mut().refresh();
+        self.nav.refresh();
     }
 
     /// Queues rendering the not-found route.
     pub fn not_found(&self) {
-        self.nav.borrow_mut().not_found();
+        self.nav.not_found();
     }
 }
 
@@ -276,12 +272,7 @@ pub fn use_selected_layout_segments() -> Option<Vec<String>> {
 /// Returns whether a navigation intent is currently queued, or `None`
 /// outside a scope.
 pub fn use_is_navigating() -> Option<bool> {
-    CURRENT_NAV.with(|current| {
-        current
-            .borrow()
-            .as_ref()
-            .map(|nav| nav.borrow().has_pending())
-    })
+    CURRENT_NAV.with(|current| current.borrow().as_ref().map(|nav| nav.has_pending()))
 }
 
 /// Returns the state for the current route, creating it with `init` on

@@ -12,7 +12,7 @@ use super::Params;
 pub fn page(
     _app: &mut crate::AppState,
     ui: &mut leaf_router_cpui::Ui<'_>,
-    _nav: &mut leaf_router::Nav,
+    _nav: &leaf_router::Nav,
     params: &Params<'_>,
 ) {
     // params.id: &str for [id]; params.rest: &[&str] for [...rest]

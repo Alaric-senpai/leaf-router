@@ -16,22 +16,22 @@ struct MultiWindowApp {
 
 impl App for MultiWindowApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let nav = std::rc::Rc::new(std::cell::RefCell::new(Nav::new()));
+        let nav = std::rc::Rc::new(Nav::new());
         let route = self.routers.router_for(ui, || Route::Home).route().clone();
         // Scope the router borrow to the render: hooks read it during
         // rendering, and navigation is applied afterwards.
         {
             let router = self.routers.router_for(ui, || Route::Home);
             leaf_router_cpui::with_scope(router, nav.clone(), || {
-                render(&route, &mut self.state, ui, &mut nav.borrow_mut());
+                render(&route, &mut self.state, ui, &nav);
             });
         }
         // Links flagged for a new window queue an intent instead of
         // navigating this window; hand queued intents to the window
         // manager before applying this window's own navigation.
-        self.routers.open_queued(ui, &mut nav.borrow_mut());
+        self.routers.open_queued(ui, &nav);
         let router = self.routers.router_for(ui, || Route::Home);
-        let _ = router.apply_without_guard(&mut nav.borrow_mut());
+        let _ = router.apply_without_guard(&nav);
     }
 }
 

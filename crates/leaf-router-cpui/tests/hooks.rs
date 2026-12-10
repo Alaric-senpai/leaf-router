@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use leaf_router::{Location, Nav, ParamMap, ParamValue, Route as RouteTrait, Router};
@@ -47,8 +46,8 @@ impl RouteTrait for TestRoute {
     }
 }
 
-fn nav_rc() -> Rc<RefCell<Nav>> {
-    Rc::new(RefCell::new(Nav::new()))
+fn nav_rc() -> Rc<Nav> {
+    Rc::new(Nav::new())
 }
 
 #[test]
@@ -96,11 +95,11 @@ fn router_handle_queues_navigation() {
         let handle = use_router().expect("router handle inside a scope");
         handle.push_path("/about").expect("valid path");
         assert_eq!(use_is_navigating(), Some(true));
-        nav.borrow().has_pending()
+        nav.has_pending()
     });
     assert!(queued);
     let mut router = router;
-    assert!(router.apply_without_guard(&mut nav.borrow_mut()));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.location().path(), "/about");
 }
 
@@ -117,11 +116,11 @@ fn route_state_hook_follows_route_lifetime() {
     assert!(Rc::ptr_eq(first.inner(), second.inner()));
     assert_eq!(*second.borrow(), 11);
 
-    let mut nav_value = Nav::new();
+    let nav_value = Nav::new();
     nav_value.push_path("/about").expect("valid path");
-    assert!(router.apply_without_guard(&mut nav_value));
+    assert!(router.apply_without_guard(&nav_value));
     nav_value.push_path("/").expect("valid path");
-    assert!(router.apply_without_guard(&mut nav_value));
+    assert!(router.apply_without_guard(&nav_value));
 
     let nav = nav_rc();
     let third = with_scope(&router, nav, || {
@@ -142,9 +141,9 @@ fn layout_state_hook_persists_across_routes() {
         state
     });
 
-    let mut nav_value = Nav::new();
+    let nav_value = Nav::new();
     nav_value.push_path("/about").expect("valid path");
-    assert!(router.apply_without_guard(&mut nav_value));
+    assert!(router.apply_without_guard(&nav_value));
 
     let nav = nav_rc();
     let second = with_scope(&router, nav, || {

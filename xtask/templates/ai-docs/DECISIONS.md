@@ -130,3 +130,16 @@ Promote to public docs?
   drift from the published samples.
 - Consequences: snippet changes appear in review; CI fails on stale output
   and names the file.
+
+## D-019: Navigation queue is shared by reference (`&Nav`)
+- Date: 2026-12-11
+- Status: accepted (supersedes the `&mut Nav` parts of D-007)
+- Context: example wiring held `nav.borrow_mut()` across `render(...)`,
+  so a clicked `Link` re-borrowing the same cell panicked during render.
+- Decision: `Nav` holds its pending intent behind interior mutability;
+  queueing methods take `&self`. Scopes share `Rc<Nav>`; pages, layouts,
+  and the generated `render` take `nav: &Nav`; `Router::apply` takes
+  `&Nav`. No `RefCell<Nav>` appears in application wiring anymore.
+- Consequences: one queue serves pages, links, and hooks within a frame
+  with no borrow conflicts; `Nav` is no longer `Sync` (single-threaded
+  rendering, matching CPUI's model).

@@ -18,7 +18,7 @@ Translating the title remains your application's responsibility. Because the con
 pub fn page(
     app: &mut crate::AppState,
     ui: &mut leaf_router_cpui::Ui<'_>,
-    _nav: &mut leaf_router::Nav,
+    _nav: &leaf_router::Nav,
     _params: &Params<'_>,
 ) {
     ui.set_title(app.strings.about_title());

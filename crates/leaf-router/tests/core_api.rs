@@ -138,41 +138,41 @@ fn history_paths_roundtrip() {
 fn router_applies_nav_last_intent_wins_and_ignores_same_path() {
     let mut router = Router::<TestRoute>::from_path("/").unwrap();
     let gen0 = router.generation();
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.push_path("/users/7").unwrap();
     nav.push_path("/users/8").unwrap();
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.route(), &TestRoute::User("8".into()));
     assert_eq!(router.generation(), gen0 + 1);
     // Second apply of drained nav is a no-op (idempotent double-ui-run).
-    assert!(!router.apply_without_guard(&mut nav));
+    assert!(!router.apply_without_guard(&nav));
     // Pushing current path ignored.
     nav.push_path("/users/8").unwrap();
-    assert!(!router.apply_without_guard(&mut nav));
+    assert!(!router.apply_without_guard(&nav));
     assert_eq!(router.generation(), gen0 + 1);
 }
 
 #[test]
 fn router_back_forward_and_search() {
     let mut router = Router::<TestRoute>::from_path("/?q=hi").unwrap();
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.push(&TestRoute::User("3".into()));
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     nav.back();
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.route(), &TestRoute::Home);
     assert_eq!(router.location().search_params().get("q"), Some("hi"));
     nav.forward();
-    assert!(router.apply_without_guard(&mut nav));
+    assert!(router.apply_without_guard(&nav));
     assert_eq!(router.route(), &TestRoute::User("3".into()));
 }
 
 #[test]
 fn router_guard_redirects_and_loop_falls_to_not_found() {
     let mut router = Router::<TestRoute>::from_path("/").unwrap();
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.push_path("/users/1").unwrap();
-    let changed = router.apply(&mut nav, |to| {
+    let changed = router.apply(&nav, |to| {
         if to.path() == "/users/1" {
             GuardDecision::Redirect(Location::parse("/users/2").unwrap())
         } else {
@@ -183,7 +183,7 @@ fn router_guard_redirects_and_loop_falls_to_not_found() {
     assert_eq!(router.route(), &TestRoute::User("2".into()));
 
     nav.push_path("/users/9").unwrap();
-    let changed = router.apply(&mut nav, |to| {
+    let changed = router.apply(&nav, |to| {
         GuardDecision::Redirect(Location::parse(to.path()).unwrap())
     });
     assert!(changed);
@@ -200,7 +200,7 @@ fn router_from_path_is_untrusted_and_never_panics() {
 
 #[test]
 fn nav_open_new_window_intent_is_taken_separately_from_navigation() {
-    let mut nav = Nav::new();
+    let nav = Nav::new();
     nav.open_new_window_path("/users/7?tab=a").unwrap();
     assert!(nav.has_pending());
     let location = nav

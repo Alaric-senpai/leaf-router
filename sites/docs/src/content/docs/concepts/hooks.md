@@ -13,12 +13,12 @@ When no router scope is active, hooks return no value rather than panicking, whi
 Hooks read the router snapshot installed for the current frame. Install that scope around rendering, then apply queued navigation afterwards:
 
 ```rust
-let nav = Rc::new(RefCell::new(Nav::new()));
+let nav = Rc::new(Nav::new());
 let route = self.router.route().clone();
 leaf_router_cpui::with_scope(&self.router, nav.clone(), || {
-    render(&route, &mut self.state, ui, &mut nav.borrow_mut())
+    render(&route, &mut self.state, ui, &nav)
 });
-let _ = self.router.apply_without_guard(&mut nav.borrow_mut());
+let _ = self.router.apply_without_guard(&nav);
 ```
 
 Storing the navigation queue in application state and reusing it across frames keeps steady frames free of allocations. Outside a scope, every hook returns `None`; inside a scope, hooks return owned snapshot values.

@@ -142,7 +142,7 @@ impl<R: Route> Router<R> {
     }
 
     /// Applies a queued intent with no guard (always allow).
-    pub fn apply_without_guard(&mut self, nav: &mut Nav) -> bool {
+    pub fn apply_without_guard(&mut self, nav: &Nav) -> bool {
         self.apply(nav, |_| GuardDecision::Allow)
     }
 
@@ -152,11 +152,7 @@ impl<R: Route> Router<R> {
     /// Last intent wins (enforced by [`Nav`]); pushing the current
     /// URL is ignored; the queue is drained either way, so applying
     /// twice (double `ui` run) is a no-op the second time.
-    pub fn apply(
-        &mut self,
-        nav: &mut Nav,
-        mut guard: impl FnMut(&Location) -> GuardDecision,
-    ) -> bool {
+    pub fn apply(&mut self, nav: &Nav, mut guard: impl FnMut(&Location) -> GuardDecision) -> bool {
         let Some(intent) = nav.take() else {
             return false;
         };

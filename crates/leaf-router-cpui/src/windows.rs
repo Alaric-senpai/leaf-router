@@ -25,8 +25,8 @@ use crate::compat::{Ui, Window};
 /// ```text
 /// let router = self.routers.router_for(ui, || Route::Home);
 /// // render + queue intents...
-/// self.routers.open_queued(ui, &mut nav);
-/// router.apply_without_guard(&mut nav);
+/// self.routers.open_queued(ui, &nav);
+/// router.apply_without_guard(&nav);
 /// ```
 #[derive(Debug)]
 pub struct WindowRouters<R: Route> {
@@ -73,7 +73,7 @@ impl<R: Route> WindowRouters<R> {
     /// Consumes a queued new-window request (for example from a
     /// [`Link`](crate::Link) with `.new_window()`) and opens it.
     /// Returns `true` when a request was consumed.
-    pub fn open_queued(&mut self, ui: &mut Ui<'_>, nav: &mut Nav) -> bool {
+    pub fn open_queued(&mut self, ui: &mut Ui<'_>, nav: &Nav) -> bool {
         match nav.take_new_window_location() {
             Some(location) => {
                 let route = R::parse(&location);
