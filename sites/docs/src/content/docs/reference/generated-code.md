@@ -38,8 +38,8 @@ values (`String`, `Vec<String>`) — this is your navigation vocabulary:
 ```rust
 Route::Home
 Route::About
-Route::UsersId { id: "42".to_string() }
-Route::DocsRest { rest: vec!["a".to_string(), "b".to_string()] }
+Route::UsersId("42".to_string())
+Route::DocsRest(vec!["a".to_string(), "b".to_string()])
 Route::NotFound
 ```
 

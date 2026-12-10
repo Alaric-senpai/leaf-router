@@ -52,7 +52,7 @@ Where you used to assign the enum, queue an intent instead:
 | Before | After |
 |---|---|
 | `self.screen = Screen::Home` | `nav.push(&Route::Home)` or `nav.push_path("/")` |
-| `self.screen = Screen::User(42)` | `nav.push(&Route::UsersId { id: "42".to_owned() })` |
+| `self.screen = Screen::User(42)` | `nav.push(&Route::UsersId("42".to_owned()))` |
 | (no back stack) | `nav.back()` / `nav.forward()` come free |
 | `match self.screen { ... }` | generated `render(...)` |
 
@@ -61,7 +61,7 @@ In widgets, prefer `Link` so active states and modified clicks come free:
 ```rust
 ui.add(leaf_router_cpui::Link::new(
     "Open user 42",
-    Route::UsersId { id: "42".to_owned() },
+    Route::UsersId("42".to_owned()),
 ));
 ```
 

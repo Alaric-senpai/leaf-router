@@ -90,9 +90,12 @@ error.
 
 | Segment | `Params` field | `Route` variant field |
 |---|---|---|
-| `[id]` | `id: &'a str` | `id: String` |
-| `[...rest]` | `rest: &'a [&'a str]` | `rest: Vec<String>` |
-| `[[...rest]]` | `rest: &'a [&'a str]` (possibly empty) | `rest: Vec<String>` (possibly empty) |
+| `[id]` | `id: &'a str` | `String` |
+| `[...rest]` | `rest: &'a [&'a str]` | `Vec<String>` |
+| `[[...rest]]` | `rest: &'a [&'a str]` (possibly empty) | `Vec<String>` (possibly empty) |
+
+`Route` variants are tuple variants: a route with several parameters
+takes one field per parameter, in path order.
 
 The split matters: the `Route` enum **owns** its parameters (it is the
 router's current state and must outlive any single frame), while `Params`
@@ -100,12 +103,8 @@ router's current state and must outlive any single frame), while `Params`
 owned values:
 
 ```rust
-let route = crate::Route::UsersId {
-    id: "42".to_owned(),
-};
-let list = crate::Route::DocsRest {
-    rest: vec!["a".to_owned(), "b".to_owned()],
-};
+let route = crate::Route::UsersId("42".to_owned());
+let list = crate::Route::DocsRest(vec!["a".to_owned(), "b".to_owned()]);
 ```
 
 …or skip the enum entirely and navigate by path with `nav.push_path(...)`.

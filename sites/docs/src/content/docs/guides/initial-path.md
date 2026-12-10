@@ -14,7 +14,7 @@ let router = leaf_router::Router::<Route>::from_path("/users/42?tab=posts")?;
 
 It parses and normalizes the string, matches it against your route
 table, and seeds history with that single entry. The typed alternative,
-`Router::new(Route::UsersId { id: "42".to_owned() })`, is preferable when
+`Router::new(Route::UsersId("42".to_owned()))`, is preferable when
 the starting route is known at compile time; `from_path` is for strings
 that arrive at runtime.
 

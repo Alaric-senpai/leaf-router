@@ -1,9 +1,15 @@
 use leaf_router::{GuardDecision, Location};
 
-pub fn guard(_app: &mut crate::AppState, to: &Location) -> GuardDecision {
+pub fn guard(app: &mut crate::AppState, to: &Location) -> GuardDecision {
     if to.path() == "/users/0" {
-        GuardDecision::Redirect(Location::default())
-    } else {
-        GuardDecision::Allow
+        return GuardDecision::Redirect(Location::default());
     }
+    let protected =
+        to.path() == "/settings" || to.path().starts_with("/settings/");
+    if protected && !app.signed_in {
+        if let Ok(login) = Location::parse(&format!("/login?next={}", to.path())) {
+            return GuardDecision::Redirect(login);
+        }
+    }
+    GuardDecision::Allow
 }

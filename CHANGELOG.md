@@ -53,10 +53,12 @@ entries that break compatibility start with `**Breaking**`.
   existing files, `routes` prints the route tree (optionally as JSON), and
   `check` validates a routes directory and reports missing or unrecognized
   files.
-- Example application (`examples/hello`): a runnable app exercising a
-  root layout, dynamic segments, catch-all and optional catch-all
-  routes, and a not-found page. Builds and type-checks against CPUI
-  0.1.3 and 0.2.1.
+- Example application (`examples/hello`): the tutorial app. A topbar,
+  collapsible sidebar, and a live router inspector frame every screen,
+  and the routes exercise the full surface: layouts, dynamic segments,
+  catch-all and optional catch-all routes, route and layout state,
+  search parameters, guards with sign-in, scroll restoration, links
+  that open new windows, and a not-found page.
 - Workspace automation: `cargo xtask size` reports a release binary's
   size against the measured CPUI hello-example baseline and enforces a
   10% growth budget, and `cargo xtask release-check` runs formatting,
@@ -72,8 +74,10 @@ entries that break compatibility start with `**Breaking**`.
   benchmarks cover location parsing, URL rendering, search-parameter
   parsing, and navigation application in the core crate.
 - Multiple windows example (`examples/multi-window`): a runnable app with
-  one independent router per window, including a link that opens its target
-  in a new window. Builds and type-checks against CPUI 0.1.3 and 0.2.1.
+  one independent router per window. Each window shows its own router
+  inspector, links open their target in a new window on a modified click,
+  and per-window route state proves the windows do not share navigation
+  state.
 - Documentation snippets: code samples on the documentation site are
   generated from marked regions in the crate and example sources by
   `cargo xtask docs-snippets`, committed to the repository, and verified

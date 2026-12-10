@@ -1,33 +1,26 @@
 ui.column()
-.w_fill()
-.justify_center()
-.items_center()
-.h_fill()
-.children(|ui| {
-    ui.title("LEAF ROUTER")
-        .line_height(150)
-        .font_bold()
-        .mono()
-        .w_fill()
+    .w_fill()
+    .justify_center()
+    .items_center()
+    .gap(10)
+    .children(|ui| {
+        ui.text("LEAF ROUTER")
+            .line_height(80)
+            .font_bold()
+            .mono()
+            .w_fill()
+            .text_align(Align::Center)
+            .text_size(64);
+        ui.text(
+            "File-based routing for CPUI apps, inspired by the Next.js App Router.",
+        )
         .text_align(Align::Center)
-        .text_size(120);
-        
-    
-    ui.text("Welcome to leaf router. File based routing for cpui apps. inspired by next-router")
-    .text_align(Align::Center)
-    .muted()
-    .line_height(70)
-    .font_medium();
-    // ERROR PRONE LEFT FOR LATER FIXING
-    // let _ = ui.add(leaf_router_cpui::Link::new(
-    //     "About",
-    //     crate::Route::About,
-    // ));
-    
-    if ui.button("Go to About").clicked() {
-        let _ = nav.push_path("/about");
-    }
-    if ui.button("Open user 42").clicked() {
-        let _ = nav.push_path("/users/42");
-    }
-});
+        .muted()
+        .font_medium();
+        ui.row().gap(8).pt(6).children(|ui| {
+            let _ = ui.add(Link::new("Read the tour", crate::Route::About));
+            if ui.button("Open user 42").primary().clicked() {
+                let _ = nav.push_path("/users/42");
+            }
+        });
+    });

@@ -1,10 +1,31 @@
-//! Minimal hello example: a file-based router with three pages.
+//! Tutorial application: one app that exercises every router feature.
+//!
+//! Run it and click through the sidebar — each screen demonstrates one
+//! part of the router (typed routes, parameters, layouts, guards, hooks,
+//! scoped state, search params, scroll restoration, multiple windows)
+//! and shows the live router state in the inspector panel on the right.
+//!
+//! `--screenshot-raw <path> [--route <path>]` renders one route
+//! offscreen and exits; the documentation images are generated that way.
 
 use cpui::{App, Appearance, Options, Ui};
 use leaf_router::{Nav, Router};
 
+mod ui_kit;
+
 /// Application state owned by the app, passed to every page and layout.
-pub struct AppState;
+///
+/// `signed_in` drives the guard demo. `scroll_offset` mirrors the
+/// current history entry's scroll offset: the shell layout records it
+/// while rendering and `ui` writes it back to the router after every
+/// navigation, so Back restores the previous scroll position.
+#[derive(Default)]
+pub struct AppState {
+    pub signed_in: bool,
+    pub scroll_offset: f32,
+    /// Generation for which scroll restoration has already run.
+    pub scroll_generation: u64,
+}
 
 leaf_router::include_routes! {}
 
@@ -18,11 +39,17 @@ impl App for HelloApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let nav = std::rc::Rc::new(Nav::new());
         let route = self.router.route().clone();
+        self.state.scroll_offset = self.router.current_scroll_offset();
         leaf_router_cpui::with_scope(&self.router, nav.clone(), || {
             render(&route, &mut self.state, ui, &nav);
         });
+        // Keep only the layout scopes this frame actually mounted.
+        self.router
+            .retain_layout_scopes(&["shell".to_string(), "settings".to_string()]);
+        let scroll = self.state.scroll_offset;
         let HelloApp { state, router } = self;
         let _ = router.apply(&nav, |to| guard(state, to));
+        router.set_current_scroll_offset(scroll);
     }
 }
 // docs:end app-wiring
@@ -51,7 +78,7 @@ fn main() -> Result<(), cpui::Error> {
     cpui::run(
         options,
         HelloApp {
-            state: AppState,
+            state: AppState::default(),
             router,
         },
     )
@@ -66,7 +93,11 @@ fn main() -> Result<(), cpui::Error> {
 fn screenshot(out: &str, route: &str) -> Result<(), cpui::Error> {
     let router = Router::from_path(route).expect("screenshot route is valid");
     let mut app = HelloApp {
-        state: AppState,
+        // Signed in so guarded screens render for documentation captures.
+        state: AppState {
+            signed_in: true,
+            ..AppState::default()
+        },
         router,
     };
     let mut target = cpui::Offscreen::new(800.0, 500.0, 1.0)?;
@@ -82,9 +113,9 @@ fn screenshot(out: &str, route: &str) -> Result<(), cpui::Error> {
     for &pixel in &snapshot.pixels {
         raw.extend_from_slice(&[
             ((pixel >> 16) & 0xff) as u8,
-            ((pixel >> 8) & 0xff) as u8,
-            (pixel & 0xff) as u8,
-            ((pixel >> 24) & 0xff) as u8,
+            ((pixel & 0xff) as u8),
+            (((pixel >> 8) & 0xff) as u8),
+            (((pixel >> 24) & 0xff) as u8),
         ]);
     }
     std::fs::write(out, raw).expect("screenshot file is writable");

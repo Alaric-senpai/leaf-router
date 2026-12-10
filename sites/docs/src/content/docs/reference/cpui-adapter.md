@@ -66,7 +66,7 @@ navigate).
 
 ```rust
 ui.add(Link::new("About", Route::About));
-ui.add(Link::new("User 42", Route::UsersId { id: "42".to_owned() })
+ui.add(Link::new("User 42", Route::UsersId("42".to_owned()))
     .exact());
 ```
 

@@ -259,9 +259,7 @@ Now link to it from the home page with the `Link` widget. `Route::UsersId`
 is generated from the folder path; the string `"42"` fills the `id` field:
 
 ```rust
-ui.add(leaf_router_cpui::Link::new("Open user 42", crate::Route::UsersId {
-    id: "42".to_owned(),
-}));
+ui.add(leaf_router_cpui::Link::new("Open user 42", crate::Route::UsersId("42".to_owned())));
 ```
 
 Rebuild and run: the link navigates to `/users/42`, the layout stays on
