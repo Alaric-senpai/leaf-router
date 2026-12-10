@@ -14,6 +14,9 @@
 //! self.router.apply_without_guard(&mut nav.borrow_mut());
 //! ```
 //!
+//! Storing the navigation queue in application state and reusing it across
+//! frames keeps steady frames free of allocations.
+//!
 //! The scope is thread-local because rendering is single-threaded in
 //! immediate-mode interfaces; no unsafe code is involved. Values are
 //! returned as owned snapshots because a borrow cannot outlive the scope.
@@ -25,10 +28,12 @@ use leaf_router::{Nav, ParamMap, Route, Router, SearchParams, State, StateStore}
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<HookData>>> = const { RefCell::new(None) };
+    static CURRENT_NAV: RefCell<Option<Rc<RefCell<Nav>>>> = const { RefCell::new(None) };
+    static CACHE: RefCell<Option<Rc<HookData>>> = const { RefCell::new(None) };
 }
 
 /// Snapshot of the router state made available to hooks for one frame.
-struct HookData {
+pub(crate) struct HookData {
     pathname: String,
     params: ParamMap,
     search: SearchParams,
@@ -37,19 +42,29 @@ struct HookData {
     can_go_back: bool,
     can_go_forward: bool,
     store: Rc<StateStore>,
-    nav: Rc<RefCell<Nav>>,
+}
+
+impl HookData {
+    pub(crate) fn pathname(&self) -> &str {
+        &self.pathname
+    }
 }
 
 /// Restores the previous scope when dropped, including on panic unwind.
 struct ScopeGuard {
     previous: Option<Rc<HookData>>,
+    previous_nav: Option<Rc<RefCell<Nav>>>,
 }
 
 impl Drop for ScopeGuard {
     fn drop(&mut self) {
         let previous = self.previous.take();
+        let previous_nav = self.previous_nav.take();
         CURRENT.with(|current| {
             *current.borrow_mut() = previous;
+        });
+        CURRENT_NAV.with(|current| {
+            *current.borrow_mut() = previous_nav;
         });
     }
 }
@@ -58,12 +73,63 @@ fn current() -> Option<Rc<HookData>> {
     CURRENT.with(|current| current.borrow().clone())
 }
 
+/// Runs `f` with access to the current snapshot, without cloning values
+/// out of it.
+pub(crate) fn with_current<R>(f: impl FnOnce(&HookData) -> R) -> Option<R> {
+    let data = current()?;
+    Some(f(&data))
+}
+
 /// Returns the shared navigation queue for the current scope, if any.
 ///
 /// Widgets rendered inside a scope use this to queue navigation without
 /// taking an explicit navigation parameter.
 pub(crate) fn current_nav() -> Option<Rc<RefCell<Nav>>> {
-    current().map(|data| data.nav.clone())
+    CURRENT_NAV.with(|current| current.borrow().clone())
+}
+
+/// Returns the snapshot for `router`, reusing the cached snapshot when the
+/// router state it describes has not changed.
+///
+/// A hit is checked without allocating: the generation, pathname, history
+/// flags, search parameters, and store identity determine the remaining
+/// snapshot fields through the router's invariants, because the generation
+/// advances on every applied navigation. Reuse keeps steady frames free
+/// of allocations; a snapshot is rebuilt only after navigation.
+fn snapshot<R: Route>(router: &Router<R>) -> Rc<HookData> {
+    let store = router.state_store();
+    let location = router.location();
+    let hit = CACHE.with(|cache| {
+        cache.borrow().as_ref().is_some_and(|cached| {
+            cached.generation == router.generation()
+                && cached.pathname == location.path()
+                && cached.can_go_back == router.can_go_back()
+                && cached.can_go_forward == router.can_go_forward()
+                && Rc::ptr_eq(&cached.store, &store)
+                && cached.search == *location.search_params()
+        })
+    });
+    if hit {
+        return CACHE.with(|cache| cache.borrow().clone().expect("cache checked above"));
+    }
+    let fresh = Rc::new(HookData {
+        pathname: location.path().to_owned(),
+        params: router.route().param_map(),
+        search: location.search_params().clone(),
+        segments: location
+            .segments()
+            .into_iter()
+            .map(ToOwned::to_owned)
+            .collect(),
+        generation: router.generation(),
+        can_go_back: router.can_go_back(),
+        can_go_forward: router.can_go_forward(),
+        store,
+    });
+    CACHE.with(|cache| {
+        *cache.borrow_mut() = Some(fresh.clone());
+    });
+    fresh
 }
 
 /// Runs `f` with rendering hooks installed for `router` and `nav`.
@@ -77,26 +143,18 @@ pub fn with_scope<R: Route, T>(
     f: impl FnOnce() -> T,
 ) -> T {
     let previous = CURRENT.with(|current| current.borrow_mut().take());
-    let data = Rc::new(HookData {
-        pathname: router.location().path().to_owned(),
-        params: router.route().param_map(),
-        search: router.location().search_params().clone(),
-        segments: router
-            .location()
-            .segments()
-            .into_iter()
-            .map(ToOwned::to_owned)
-            .collect(),
-        generation: router.generation(),
-        can_go_back: router.can_go_back(),
-        can_go_forward: router.can_go_forward(),
-        store: router.state_store(),
-        nav,
-    });
+    let previous_nav = CURRENT_NAV.with(|current| current.borrow_mut().take());
+    let data = snapshot(router);
     CURRENT.with(|current| {
         *current.borrow_mut() = Some(data);
     });
-    let _guard = ScopeGuard { previous };
+    CURRENT_NAV.with(|current| {
+        *current.borrow_mut() = Some(nav);
+    });
+    let _guard = ScopeGuard {
+        previous,
+        previous_nav,
+    };
     f()
 }
 
@@ -107,6 +165,7 @@ pub fn with_scope<R: Route, T>(
 #[derive(Clone)]
 pub struct RouterHandle {
     data: Rc<HookData>,
+    nav: Rc<RefCell<Nav>>,
 }
 
 impl RouterHandle {
@@ -147,43 +206,45 @@ impl RouterHandle {
 
     /// Queues a navigation to `path` (see `leaf_router::Nav::push_path`).
     pub fn push_path(&self, path: &str) -> Result<(), leaf_router::RouteError> {
-        self.data.nav.borrow_mut().push_path(path)
+        self.nav.borrow_mut().push_path(path)
     }
 
     /// Queues a navigation to a typed route.
     pub fn push<R: Route>(&self, route: &R) {
-        self.data.nav.borrow_mut().push(route);
+        self.nav.borrow_mut().push(route);
     }
 
     /// Queues replacing the current history entry with `path`.
     pub fn replace_path(&self, path: &str) -> Result<(), leaf_router::RouteError> {
-        self.data.nav.borrow_mut().replace_path(path)
+        self.nav.borrow_mut().replace_path(path)
     }
 
     /// Queues moving one entry back in history.
     pub fn back(&self) {
-        self.data.nav.borrow_mut().back();
+        self.nav.borrow_mut().back();
     }
 
     /// Queues moving one entry forward in history.
     pub fn forward(&self) {
-        self.data.nav.borrow_mut().forward();
+        self.nav.borrow_mut().forward();
     }
 
     /// Queues remounting the current route.
     pub fn refresh(&self) {
-        self.data.nav.borrow_mut().refresh();
+        self.nav.borrow_mut().refresh();
     }
 
     /// Queues rendering the not-found route.
     pub fn not_found(&self) {
-        self.data.nav.borrow_mut().not_found();
+        self.nav.borrow_mut().not_found();
     }
 }
 
 /// Returns a handle to the current router, or `None` outside a scope.
 pub fn use_router() -> Option<RouterHandle> {
-    current().map(|data| RouterHandle { data })
+    let data = current()?;
+    let nav = current_nav()?;
+    Some(RouterHandle { data, nav })
 }
 
 /// Returns the current pathname, or `None` outside a scope.
@@ -215,7 +276,12 @@ pub fn use_selected_layout_segments() -> Option<Vec<String>> {
 /// Returns whether a navigation intent is currently queued, or `None`
 /// outside a scope.
 pub fn use_is_navigating() -> Option<bool> {
-    current().map(|data| data.nav.borrow().has_pending())
+    CURRENT_NAV.with(|current| {
+        current
+            .borrow()
+            .as_ref()
+            .map(|nav| nav.borrow().has_pending())
+    })
 }
 
 /// Returns the state for the current route, creating it with `init` on

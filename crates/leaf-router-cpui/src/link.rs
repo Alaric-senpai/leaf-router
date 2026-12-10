@@ -91,9 +91,10 @@ fn compute_active(pathname: &str, target_path: &str, exact: bool) -> bool {
 impl<R: Route> Widget for Link<R> {
     fn show(self, ui: &mut Ui<'_>) -> Response {
         let target_path = self.target.path();
-        let active = crate::hooks::use_pathname()
-            .as_deref()
-            .is_some_and(|pathname| compute_active(pathname, &target_path, self.exact));
+        let active = crate::hooks::with_current(|data| {
+            compute_active(data.pathname(), &target_path, self.exact)
+        })
+        .unwrap_or(false);
         let (outcome, response) = crate::compat::show_link_button(ui, &self.label, active);
         if outcome.clicked {
             // Modified clicks (command key or middle click) navigate in
