@@ -22,6 +22,7 @@ jobs:
       - run: cargo xtask compat --canary
       - name: Open issue on failure
         if: failure()
-        run: gh issue create --title "Canary: CPUI compat failure" --body "The daily canary against the newest CPUI / git:dev failed. See the workflow run logs."
+        run: |
+          gh issue create --title "Canary: CPUI compat failure" --body "The daily canary against the newest CPUI / git:dev failed. See the workflow run logs."
         env:
           GH_TOKEN: ${{ github.token }}
