@@ -14,3 +14,5 @@
 
 error.log
 issues.log
+# Local run configurations
+/.winc/
