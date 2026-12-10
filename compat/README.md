@@ -35,3 +35,12 @@ bound (D-001). All CPUI calls go through
 `crates/leaf-router-cpui/src/compat.rs` (D-005); inherent-method shadowing is
 preferred over version sniffing, and `cargo metadata` from a build script is
 never used to detect the consumer's version.
+
+## Binary-size baseline
+
+CPUI 0.2.1 `examples/hello.rs` built with the recommended release profile
+(`lto = "fat"`, `codegen-units = 1`, `strip = true`, `panic = "abort"`,
+`opt-level = 3`) on Linux x86_64 with rustc 1.98.1 measures **8,499,840
+bytes** (throwaway project in `.work/size-hello-0.2.1/`, git-ignored). The
+router's size budget is a single-digit-percent delta against the equivalent
+baseline app built the same way on the same platform.
