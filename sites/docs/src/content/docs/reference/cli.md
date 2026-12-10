@@ -2,7 +2,8 @@
 title: CLI
 description: "Every cargo leaf command and flag."
 ---
+The `cargo leaf` command is designed to support project creation and route inspection: creating a new project, adding pages, layouts, and not-found files, printing the route tree, and checking a routes directory for conflicts or unrecognized files.
 
-Every cargo leaf command and flag.
+Files created by the command follow the documented page and layout signatures and are complete, compilable files.
 
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+The complete reference for this topic is in preparation. The concepts and conventions described in the surrounding documentation apply in the meantime.

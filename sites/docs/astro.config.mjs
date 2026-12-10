@@ -14,8 +14,8 @@ export default defineConfig({
 		starlight({
 			title,
 			description: 'A file-based router for CPUI apps, modelled on the Next.js App Router.',
-			// No social links yet: this project's repository URL is not decided (Phase 0).
-			// Do not point at the CPUI upstream repository — that would imply affiliation.
+			// No social links are configured. Do not point at the CPUI upstream
+			// repository — that would imply affiliation.
 			editLink: { baseUrl: undefined },
 			lastUpdated: true,
 			plugins: [starlightLinksValidator()],
@@ -91,8 +91,7 @@ export default defineConfig({
 				},
 			],
 			// NOTE: Starlight has no `footer` config key (verified: build rejects it).
-			// The unofficial notice lives on the home page and project/unofficial-notice;
-			// a footer component override is a Phase 5 polish item.
+			// The unofficial notice lives on the home page and project/unofficial-notice.
 			customCss: ['./src/styles.css'],
 		}),
 	],

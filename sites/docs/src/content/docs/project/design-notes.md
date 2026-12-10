@@ -2,7 +2,6 @@
 title: Design notes
 description: "Published rationale for the main design decisions."
 ---
+Design records explain why the router is shaped the way it is: compile-time routes instead of runtime file access, queued navigation intents instead of callbacks, a zero-dependency core crate, and typed generated parameters instead of stringly-typed maps. Keeping the rationale beside the code makes the trade-offs easy to revisit when CPUI evolves.
 
-Published rationale for the main design decisions.
-
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+The complete reference for this topic is in preparation. The concepts and conventions described in the surrounding documentation apply in the meantime.

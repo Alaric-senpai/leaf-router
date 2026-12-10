@@ -2,7 +2,13 @@
 title: Testing navigation with Offscreen
 description: "Driving Link clicks and assertions with Offscreen."
 ---
+CPUI renders offscreen for tests. Create an `Offscreen` target and a `Context` with a theme, then drive frames and inspect the result:
 
-Driving Link clicks and assertions with Offscreen.
+```rust
+let mut target = cpui::Offscreen::new(800.0, 600.0, 1.0)?;
+let mut ctx = cpui::Context::new(cpui::Theme::light());
+ctx.frame(&mut target, &mut app);
+let pixels = target.snapshot();
+```
 
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+Simulate pointer input through the context input state between frames to exercise clicks, then assert on the router's route, location, and history. This is also the harness used to verify steady-state frames stay allocation-free and idle frames stay idle.

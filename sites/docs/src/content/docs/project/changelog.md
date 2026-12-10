@@ -2,7 +2,4 @@
 title: Changelog
 description: "Release history."
 ---
-
-Release history.
-
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+Release notes follow the Keep a Changelog format. Breaking changes are marked explicitly and describe both the old and the new usage. See the repository's `CHANGELOG.md` for the current entries.

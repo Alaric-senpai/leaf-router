@@ -2,7 +2,13 @@
 title: Configuration
 description: "Builder options, Cargo features, and env overrides."
 ---
+Configure generation in your build script:
 
-Builder options, Cargo features, and env overrides.
+```rust
+leaf_router_build::Builder::new()
+    .routes_dir("src/routes")
+    .state_type("crate::AppState")
+    .build()?;
+```
 
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+`routes_dir` defaults to `src/routes`, and `state_type` is the path to your application state type as written in your crate. The same builder can scan a tree and return its description for tooling, without writing generated files. Builds rerun automatically when route files change.

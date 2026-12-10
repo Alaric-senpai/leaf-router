@@ -2,7 +2,4 @@
 title: Unofficial-project notice
 description: "Trademark and affiliation notice."
 ---
-
-Trademark and affiliation notice.
-
-**Planned.** This page is a Phase 0 stub scaffolded with the documentation site. Content lands with its milestone; nothing here is available yet.
+Leaf Router is an independent, unofficial project. It is not affiliated with or endorsed by the CPUI project. CPUI is a trademark of its respective owners; references to CPUI describe compatibility and interoperability only.
