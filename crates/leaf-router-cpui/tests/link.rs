@@ -48,6 +48,7 @@ fn link_defaults_to_push_navigation() {
     assert!(!link.is_replace());
     assert!(!link.is_keep_state());
     assert!(!link.is_exact());
+    assert!(!link.is_new_window());
 }
 
 #[test]
@@ -55,10 +56,12 @@ fn link_builders_set_navigation_options() {
     let link = Link::new("User", TestRoute::User("42".to_string()))
         .replace()
         .keep_state()
-        .exact();
+        .exact()
+        .new_window();
     assert_eq!(link.label(), "User");
     assert_eq!(link.target(), &TestRoute::User("42".to_string()));
     assert!(link.is_replace());
     assert!(link.is_keep_state());
     assert!(link.is_exact());
+    assert!(link.is_new_window());
 }

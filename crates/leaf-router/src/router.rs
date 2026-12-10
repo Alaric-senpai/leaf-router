@@ -249,6 +249,11 @@ impl<R: Route> Router<R> {
                 true
             }
             Intent::NotFound => self.apply_not_found(),
+            // New-window requests are consumed by the application
+            // (see `Nav::take_new_window_location`) before `apply`;
+            // reaching this arm means no consumer handled it, so the
+            // current window simply does not navigate.
+            Intent::OpenNewWindow(_) => false,
         }
     }
 

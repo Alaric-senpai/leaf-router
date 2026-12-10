@@ -10,6 +10,7 @@
 pub mod compat;
 pub mod hooks;
 pub mod link;
+pub mod windows;
 
 pub use compat::{Ui, poll_back_forward, restore_scroll, scroll_offset, set_title};
 pub use hooks::{
@@ -18,3 +19,4 @@ pub use hooks::{
     with_scope,
 };
 pub use link::Link;
+pub use windows::WindowRouters;

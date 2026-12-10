@@ -17,6 +17,7 @@ pub struct Link<R: Route> {
     replace: bool,
     keep_state: bool,
     exact: bool,
+    new_window: bool,
 }
 
 impl<R: Route> Link<R> {
@@ -28,6 +29,7 @@ impl<R: Route> Link<R> {
             replace: false,
             keep_state: false,
             exact: false,
+            new_window: false,
         }
     }
 
@@ -49,6 +51,17 @@ impl<R: Route> Link<R> {
     /// below its target; the root link is active only at the root.
     pub fn exact(mut self) -> Self {
         self.exact = true;
+        self
+    }
+
+    /// Opens the target in a new window on a modified click (command
+    /// key held, or middle click) instead of navigating the current
+    /// window. Plain clicks navigate normally. The application
+    /// consumes the request after render via
+    /// [`WindowRouters`](crate::WindowRouters); where the platform
+    /// supports a single window, the request has no effect.
+    pub fn new_window(mut self) -> Self {
+        self.new_window = true;
         self
     }
 
@@ -76,6 +89,12 @@ impl<R: Route> Link<R> {
     pub fn is_exact(&self) -> bool {
         self.exact
     }
+
+    /// Returns whether a modified click opens the target in a new
+    /// window instead of navigating the current one.
+    pub fn is_new_window(&self) -> bool {
+        self.new_window
+    }
 }
 
 fn compute_active(pathname: &str, target_path: &str, exact: bool) -> bool {
@@ -97,9 +116,15 @@ impl<R: Route> Widget for Link<R> {
         .unwrap_or(false);
         let (outcome, response) = crate::compat::show_link_button(ui, &self.label, active);
         if outcome.clicked {
-            // Modified clicks (command key or middle click) navigate in
-            // the current window, like a plain click.
-            if let Some(nav) = crate::hooks::current_nav() {
+            if outcome.modified && self.new_window {
+                // Modified activation of a new-window link asks the
+                // application to open the target in its own window;
+                // the current window does not navigate.
+                if let Some(nav) = crate::hooks::current_nav() {
+                    let mut nav = nav.borrow_mut();
+                    let _ = nav.open_new_window_path(&target_path);
+                }
+            } else if let Some(nav) = crate::hooks::current_nav() {
                 let mut nav = nav.borrow_mut();
                 match (self.replace, self.keep_state) {
                     (true, true) => {

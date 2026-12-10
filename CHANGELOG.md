@@ -33,10 +33,14 @@ entries that break compatibility start with `**Breaking**`.
   segment, navigation state, and route and layout state during
   rendering. Hooks return `None` outside a rendering scope.
 - Link widget and back/forward input (`leaf-router-cpui`): a `Link<R>` widget
-  with push, replace, keep-state, and exact-active options that queues navigation
-  through the hook scope, highlights the active route, and treats modified clicks
-  as navigation in the current window; `poll_back_forward` queues back and
+  with push, replace, keep-state, exact-active, and new-window options that queues navigation
+  through the hook scope and highlights the active route; `poll_back_forward` queues back and
   forward intents from platform input where available.
+- Multiple windows: `WindowRouters` keeps an independent router per
+  CPUI window, `open_in_new_window` opens a route in a new window
+  without navigating the current one, and a `Link` with
+  `.new_window()` opens its target on a modified click. Single-window
+  platforms ignore the request and keep the current window.
 - Route guards and page titles: a root `guard.rs` can allow or redirect
   navigations through the generated `guard` function, and a
   `pub const TITLE` in a page sets the window title when the page renders.

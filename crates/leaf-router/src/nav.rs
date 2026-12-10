@@ -27,6 +27,10 @@ pub(crate) enum Intent {
     Redirect(Location, bool),
     /// Navigate to the not-found route.
     NotFound,
+    /// Open a location in a new window. The application consumes this
+    /// with [`Nav::take_new_window_location`] and opens the window
+    /// itself; [`crate::Router::apply`] treats it as a no-op.
+    OpenNewWindow(Location),
 }
 
 /// A queue holding at most one pending intent: the last one queued.
@@ -128,6 +132,37 @@ impl Nav {
     /// Queues navigation to the not-found route.
     pub fn not_found(&mut self) {
         self.pending = Some(Intent::NotFound);
+    }
+
+    /// Queues opening `location` in a new window instead of navigating
+    /// the current one. Consume it after render with
+    /// [`Nav::take_new_window_location`]; on platforms with a single
+    /// window the request is ignored by the windowing system.
+    pub fn open_new_window(&mut self, location: Location) {
+        self.pending = Some(Intent::OpenNewWindow(location));
+    }
+
+    /// Queues opening `path` in a new window.
+    ///
+    /// # Errors
+    /// Returns [`RouteError`] if the path fails to parse.
+    pub fn open_new_window_path(&mut self, path: &str) -> Result<(), RouteError> {
+        let location = Location::parse(path)?;
+        self.pending = Some(Intent::OpenNewWindow(location));
+        Ok(())
+    }
+
+    /// Takes a queued new-window request, leaving any other queued
+    /// intent in place for [`crate::Router::apply`]. Returns `None`
+    /// when the pending intent is not a new-window request.
+    pub fn take_new_window_location(&mut self) -> Option<Location> {
+        match self.pending.take() {
+            Some(Intent::OpenNewWindow(location)) => Some(location),
+            other => {
+                self.pending = other;
+                None
+            }
+        }
     }
 
     /// Whether an intent is queued.

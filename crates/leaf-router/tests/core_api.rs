@@ -197,3 +197,24 @@ fn router_from_path_is_untrusted_and_never_panics() {
     let r = Router::<TestRoute>::from_path("/nope").unwrap();
     assert_eq!(r.route(), &TestRoute::NotFound);
 }
+
+#[test]
+fn nav_open_new_window_intent_is_taken_separately_from_navigation() {
+    let mut nav = Nav::new();
+    nav.open_new_window_path("/users/7?tab=a").unwrap();
+    assert!(nav.has_pending());
+    let location = nav
+        .take_new_window_location()
+        .expect("new-window intent queued");
+    assert_eq!(location.path(), "/users/7");
+    assert_eq!(location.search_params().get("tab"), Some("a"));
+    assert!(!nav.has_pending());
+
+    // Only the new-window intent is taken; a queued navigation is left
+    // untouched for `Router::apply`.
+    nav.push_path("/about").unwrap();
+    assert_eq!(nav.take_new_window_location(), None);
+    assert!(nav.has_pending());
+    nav.clear();
+    assert!(!nav.has_pending());
+}

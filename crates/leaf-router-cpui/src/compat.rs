@@ -120,3 +120,19 @@ pub fn poll_back_forward(ui: &Ui<'_>, nav: &mut leaf_router::Nav) {
         nav.forward();
     }
 }
+
+/// CPUI window identity and options, re-exported for the multi-window
+/// support in [`crate::windows`].
+pub use cpui::{Options, Window};
+
+/// Returns the window currently being built.
+pub fn current_window(ui: &Ui<'_>) -> Window {
+    ui.window()
+}
+
+/// Opens `window` with the given title after the current frame, or
+/// raises it if it is already open. Platforms with a single window
+/// ignore the request.
+pub fn open_window(ui: &mut Ui<'_>, window: Window, title: &str) {
+    ui.open_window(window, Options::new(title.to_owned()));
+}
