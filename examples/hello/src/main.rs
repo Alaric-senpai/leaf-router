@@ -13,6 +13,7 @@ struct HelloApp {
     router: Router<Route>,
 }
 
+// docs:start app-wiring
 impl App for HelloApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let nav = std::rc::Rc::new(std::cell::RefCell::new(Nav::new()));
@@ -24,6 +25,7 @@ impl App for HelloApp {
         let _ = router.apply(&mut nav.borrow_mut(), |to| guard(state, to));
     }
 }
+// docs:end app-wiring
 
 fn main() -> Result<(), cpui::Error> {
     let router = Router::from_path("/").expect("initial path is valid");

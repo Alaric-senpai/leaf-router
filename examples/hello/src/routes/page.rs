@@ -6,6 +6,7 @@ pub fn page(
     nav: &mut leaf_router::Nav,
     _params: &Params<'_>,
 ) {
+    // docs:start home-page
     ui.column().children(|ui| {
         ui.heading("Home");
         ui.text("Welcome to the hello example.");
@@ -20,4 +21,5 @@ pub fn page(
             let _ = nav.push_path("/users/42");
         }
     });
+    // docs:end home-page
 }

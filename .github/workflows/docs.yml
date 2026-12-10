@@ -6,9 +6,11 @@ on:
     paths:
       - "sites/docs/**"
       - ".github/workflows/docs.yml"
+      - "examples/hello/**"
   pull_request:
     paths:
       - "sites/docs/**"
+      - "examples/hello/**"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +25,9 @@ jobs:
         working-directory: sites/docs
     steps:
       - uses: actions/checkout@v4
+      - name: check documentation snippets are up to date
+        working-directory: ${{ github.workspace }}
+        run: cargo xtask docs-snippets --check
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -1,3 +1,4 @@
+// docs:start route-guard
 use leaf_router::{GuardDecision, Location};
 
 pub fn guard(_app: &mut crate::AppState, to: &Location) -> GuardDecision {
@@ -7,3 +8,4 @@ pub fn guard(_app: &mut crate::AppState, to: &Location) -> GuardDecision {
         GuardDecision::Allow
     }
 }
+// docs:end route-guard

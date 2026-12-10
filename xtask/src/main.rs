@@ -14,10 +14,7 @@ fn main() -> ExitCode {
         Some("compat") => compat_harness(&args[1..]),
         Some("size") => size_check(&args[1..]),
         Some("release-check") => release_check(&args[1..]),
-        Some("docs-snippets") => {
-            eprintln!("xtask docs-snippets: not implemented yet");
-            ExitCode::from(2)
-        }
+        Some("docs-snippets") => docs_snippets(&args[1..]),
         Some("screenshots") => {
             eprintln!("xtask screenshots: not implemented yet");
             ExitCode::from(2)
@@ -414,6 +411,204 @@ fn release_check(args: &[String]) -> ExitCode {
     }
 }
 
+/// Extract documentation snippets from marked regions in Rust sources.
+///
+/// Regions are delimited by `// docs:start <name>` and `// docs:end <name>`
+/// comments in the `crates/` and `examples/` trees. Each region is written
+/// to `sites/docs/src/content/snippets/<name>.rs`, so every code sample in
+/// the documentation is compiled example code. With `--check`, nothing is
+/// written and the task fails if a committed snippet is missing or stale.
+fn docs_snippets(args: &[String]) -> ExitCode {
+    let check_only = args.iter().any(|a| a == "--check");
+    let root = workspace_root();
+    let snippets = match collect_snippets(&root) {
+        Ok(snippets) => snippets,
+        Err(e) => {
+            eprintln!("docs-snippets: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let out_dir = root.join("sites/docs/src/content/snippets");
+    if check_only {
+        let mut ok = true;
+        for (name, content) in &snippets {
+            let path = out_dir.join(format!("{name}.rs"));
+            match fs::read_to_string(&path) {
+                Ok(existing) if existing == *content => {}
+                Ok(_) => {
+                    eprintln!("docs-snippets: FAIL {} is stale", path.display());
+                    ok = false;
+                }
+                Err(_) => {
+                    eprintln!("docs-snippets: FAIL {} is missing", path.display());
+                    ok = false;
+                }
+            }
+        }
+        for stale in snippet_files(&out_dir) {
+            if !snippets.contains_key(&stale) {
+                eprintln!(
+                    "docs-snippets: FAIL {} has no marked region",
+                    out_dir.join(format!("{stale}.rs")).display()
+                );
+                ok = false;
+            }
+        }
+        if ok {
+            println!(
+                "docs-snippets: PASS ({} snippets up to date)",
+                snippets.len()
+            );
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        }
+    } else {
+        if let Err(e) = fs::create_dir_all(&out_dir) {
+            eprintln!("docs-snippets: create {}: {e}", out_dir.display());
+            return ExitCode::FAILURE;
+        }
+        for (name, content) in &snippets {
+            let path = out_dir.join(format!("{name}.rs"));
+            if let Err(e) = fs::write(&path, content) {
+                eprintln!("docs-snippets: write {}: {e}", path.display());
+                return ExitCode::FAILURE;
+            }
+            println!("  wrote {}", path.display());
+        }
+        for stale in snippet_files(&out_dir) {
+            if !snippets.contains_key(&stale) {
+                let path = out_dir.join(format!("{stale}.rs"));
+                let _ = fs::remove_file(&path);
+                println!("  removed stale {}", path.display());
+            }
+        }
+        println!("docs-snippets: {} snippets generated", snippets.len());
+        ExitCode::SUCCESS
+    }
+}
+
+/// Names (without `.rs`) of snippet files currently in `dir`.
+fn snippet_files(dir: &Path) -> Vec<String> {
+    let mut names = Vec::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(stem) = name.strip_suffix(".rs") {
+                names.push(stem.to_string());
+            }
+        }
+    }
+    names
+}
+
+/// Collect every marked region from the `crates/` and `examples/` trees,
+/// keyed by snippet name.
+fn collect_snippets(root: &Path) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let mut files = Vec::new();
+    for base in ["crates", "examples"] {
+        collect_rs_files(&root.join(base), &mut files);
+    }
+    files.sort();
+    let mut snippets = std::collections::BTreeMap::new();
+    for file in files {
+        let text =
+            fs::read_to_string(&file).map_err(|e| format!("read {}: {e}", file.display()))?;
+        for (name, content) in parse_regions(&text, &file)? {
+            if snippets.insert(name.clone(), content).is_some() {
+                return Err(format!("duplicate snippet region `{name}`"));
+            }
+        }
+    }
+    Ok(snippets)
+}
+
+/// Recursively collect `.rs` files under `dir`, skipping build output.
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if entry.file_name() != "target" {
+                collect_rs_files(&path, out);
+            }
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// Extract marked regions from one source text. The common leading
+/// indentation of the region lines is removed so snippets read cleanly.
+fn parse_regions(text: &str, source: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut regions = Vec::new();
+    let mut current: Option<(String, Vec<String>)> = None;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(name) = trimmed.strip_prefix("// docs:start ") {
+            if current.is_some() {
+                return Err(format!("{}: nested snippet start", source.display()));
+            }
+            current = Some((name.trim().to_string(), Vec::new()));
+        } else if let Some(name) = trimmed.strip_prefix("// docs:end ") {
+            let Some((open, lines)) = current.take() else {
+                return Err(format!(
+                    "{}: snippet end `{}` without a start",
+                    source.display(),
+                    name.trim()
+                ));
+            };
+            if open != name.trim() {
+                return Err(format!(
+                    "{}: snippet end `{}` does not match start `{open}`",
+                    source.display(),
+                    name.trim()
+                ));
+            }
+            regions.push((open, dedent(&lines)));
+        } else if let Some((_, lines)) = &mut current {
+            lines.push(line.to_string());
+        }
+    }
+    if let Some((open, _)) = current {
+        return Err(format!(
+            "{}: snippet `{open}` is never closed",
+            source.display()
+        ));
+    }
+    Ok(regions)
+}
+
+/// Remove the common leading indentation and trailing blank lines.
+fn dedent(lines: &[String]) -> String {
+    let indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.len() - line.trim_start_matches(' ').len())
+        .min()
+        .unwrap_or(0);
+    let mut kept: Vec<&str> = lines
+        .iter()
+        .map(|line| {
+            line.get(indent..)
+                .unwrap_or_else(|| line.trim_start_matches(' '))
+        })
+        .collect();
+    while kept.last().is_some_and(|line| line.is_empty()) {
+        kept.pop();
+    }
+    while kept.first().is_some_and(|line| line.is_empty()) {
+        kept.remove(0);
+    }
+    if kept.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", kept.join("\n"))
+    }
+}
+
 fn is_ignored(root: &Path, path: &str) -> bool {
     // `git check-ignore` only matches directories once they exist for
     // trailing patterns; test with a path under an existing-or-not docs dir
@@ -680,5 +875,34 @@ mod tests {
         let names = derive_names("fern").unwrap();
         assert_eq!(names.cli, "cargo-fern");
         assert_eq!(names.title, "Fern");
+    }
+
+    #[test]
+    fn snippet_regions_extract_and_dedent() {
+        let source = Path::new("fixture.rs");
+        let text = "before\n    // docs:start sample\n        let x = 1;\n\n        let y = 2;\n    // docs:end sample\nafter\n";
+        let regions = parse_regions(text, source).unwrap();
+        assert_eq!(regions.len(), 1);
+        assert_eq!(regions[0].0, "sample");
+        assert_eq!(regions[0].1, "let x = 1;\n\nlet y = 2;\n");
+    }
+
+    #[test]
+    fn snippet_regions_reject_malformed_markers() {
+        let source = Path::new("fixture.rs");
+        // Mismatched end marker.
+        assert!(parse_regions("// docs:start a\nx\n// docs:end b\n", source).is_err());
+        // End marker without a start.
+        assert!(parse_regions("// docs:end a\n", source).is_err());
+        // Unterminated region.
+        assert!(parse_regions("// docs:start a\nx\n", source).is_err());
+        // Nested start.
+        assert!(
+            parse_regions(
+                "// docs:start a\n// docs:start b\n// docs:end b\n// docs:end a\n",
+                source
+            )
+            .is_err()
+        );
     }
 }

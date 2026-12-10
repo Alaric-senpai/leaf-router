@@ -80,7 +80,7 @@ Promote to public docs?
 
 ## D-012: Generated docs snippets committed?
 - Date: 2026-12-10
-- Status: proposed (decide when snippets pipeline lands in Phase 3)
+- Status: superseded by D-018
 - Decision leaning: generate in CI, do not commit generated snippets.
 
 ## D-013: Documentation language variant
@@ -111,3 +111,22 @@ Promote to public docs?
 - Decision: `starlight-versions` deferred; only one docs version until the
   first router minor bump that breaks API.
 - Consequences: revisit at first breaking minor release.
+
+## D-017: State lifetimes and hook scope behaviour (accepted)
+- Date: 2026-12-10
+- Status: accepted (supersedes the provisional D-008/D-009 wording)
+- Context: Route/layout state store and rendering hooks are implemented and tested.
+- Decision: Route state is scoped to the current location path and resets on navigation to a different path, on parameter change, and on refresh; keep-state navigation carries it to the new path. Layout state persists while its scope is retained. Hooks return None outside a rendering scope and owned values inside it.
+- Consequences: Hooks are safe to call anywhere; rendering code checks for None outside scopes.
+
+## D-018: Documentation snippets are committed and verified in CI
+- Date: 2026-12-10
+- Status: accepted (supersedes D-012)
+- Decision: `cargo xtask docs-snippets` extracts marked regions
+  (`// docs:start <name>` … `// docs:end <name>`) from `crates/` and
+  `examples/` sources into `sites/docs/src/content/snippets/`. Generated
+  snippets are committed; the docs workflow runs
+  `cargo xtask docs-snippets --check` so example edits cannot silently
+  drift from the published samples.
+- Consequences: snippet changes appear in review; CI fails on stale output
+  and names the file.

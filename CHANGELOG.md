@@ -74,3 +74,7 @@ entries that break compatibility start with `**Breaking**`.
 - Multiple windows example (`examples/multi-window`): a runnable app with
   one independent router per window, including a link that opens its target
   in a new window. Builds and type-checks against CPUI 0.1.3 and 0.2.1.
+- Documentation snippets: code samples on the documentation site are
+  generated from marked regions in the crate and example sources by
+  `cargo xtask docs-snippets`, committed to the repository, and verified
+  against the sources in CI.
