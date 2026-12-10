@@ -11,3 +11,7 @@ path = "src/lib.rs"
 
 # D-002: the core crate has zero dependencies, including no CPUI dependency.
 [dependencies]
+
+# Property tests only; the published crate stays dependency-free.
+[dev-dependencies]
+proptest = "1"

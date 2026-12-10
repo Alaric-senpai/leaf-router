@@ -63,3 +63,6 @@ entries that break compatibility start with `**Breaking**`.
   10% growth budget, and `cargo xtask release-check` runs formatting,
   clippy, tests, documentation-link checks, the CPUI compatibility
   matrix, and the size budget as a single release gate.
+- Property tests for the core crate: arbitrary input never panics the
+  parsers, locations and search parameters round-trip through their
+  serialized forms, and history respects its capacity.
