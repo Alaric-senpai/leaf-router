@@ -23,6 +23,11 @@ entries that break compatibility start with `**Breaking**`.
   `layout.rs` chains) with typed conflict detection, and code
   generation for the `Route` enum, `parse`/`path`/`param_map`, and a
   `render` dispatcher with per-route `ui.key` scoping.
+- Route and layout state: scoped `State<T>` handles. Route state
+  resets when navigating to a different route or parameters, is
+  remounted by refresh, and can be carried across a navigation with
+  keep-state intents; layout state persists while its scope is
+  retained.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI

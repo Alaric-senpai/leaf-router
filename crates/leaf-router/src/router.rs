@@ -1,11 +1,14 @@
 //! The [`Router`]: owns history, the current route, and a generation
 //! counter. Applies queued [`Nav`] intents once per frame.
 
+use std::rc::Rc;
+
 use crate::error::RouteError;
 use crate::history::History;
 use crate::location::Location;
 use crate::nav::{Intent, Nav};
 use crate::route::Route;
+use crate::state::{State, StateStore};
 
 /// Maximum guard redirect hops before falling back to not-found.
 pub const MAX_GUARD_REDIRECTS: usize = 8;
@@ -25,6 +28,7 @@ pub struct Router<R: Route> {
     history: History,
     route: R,
     generation: u64,
+    store: Rc<StateStore>,
 }
 
 impl<R: Route> Router<R> {
@@ -35,6 +39,7 @@ impl<R: Route> Router<R> {
             history: History::with_capacity(location, 100),
             route,
             generation: 0,
+            store: Rc::new(StateStore::new()),
         }
     }
 
@@ -50,6 +55,7 @@ impl<R: Route> Router<R> {
             history: History::with_capacity(location, 100),
             route,
             generation: 0,
+            store: Rc::new(StateStore::new()),
         })
     }
 
@@ -88,6 +94,40 @@ impl<R: Route> Router<R> {
         &mut self.history
     }
 
+    /// The shared scoped-state store.
+    pub fn state_store(&self) -> Rc<StateStore> {
+        Rc::clone(&self.store)
+    }
+
+    /// Returns state scoped to the current location.
+    ///
+    /// The same handle is returned until navigation leaves this
+    /// location (a different path or parameters), and a refresh
+    /// remounts it. The initializer runs only on first use.
+    pub fn route_state<T: Clone + 'static>(&self, init: impl FnOnce() -> T) -> State<T> {
+        self.store.get_or_route(self.location().path(), init)
+    }
+
+    /// Returns state scoped to `scope`, independent of the route.
+    ///
+    /// The value persists across navigations until its scope is
+    /// dropped with [`Router::retain_layout_scopes`].
+    pub fn layout_state<T: Clone + 'static>(
+        &self,
+        scope: &str,
+        init: impl FnOnce() -> T,
+    ) -> State<T> {
+        self.store.get_or_layout(scope, init)
+    }
+
+    /// Discards layout entries whose scope is not in `scopes`.
+    ///
+    /// Callers retain the scopes of layouts that stayed mounted
+    /// during a frame; unmounted layouts lose their state.
+    pub fn retain_layout_scopes(&self, scopes: &[String]) {
+        self.store.retain_layout_scopes(scopes);
+    }
+
     /// Applies a queued intent with no guard (always allow).
     pub fn apply_without_guard(&mut self, nav: &mut Nav) -> bool {
         self.apply(nav, |_| GuardDecision::Allow)
@@ -107,8 +147,12 @@ impl<R: Route> Router<R> {
         let Some(intent) = nav.take() else {
             return false;
         };
+        // Captured before history mutates so route state can be
+        // pruned or carried to the destination below.
+        let old_path = self.location().path().to_owned();
         match intent {
             Intent::Refresh => {
+                self.store.clear_route(&old_path);
                 self.generation += 1;
                 true
             }
@@ -119,6 +163,7 @@ impl<R: Route> Router<R> {
                 let target = self.history.entries()[self.history.index() - 1].clone();
                 match self.resolve(&target, &mut guard) {
                     Resolution::Go(location) => {
+                        self.store.prune_route_except(location.path());
                         if location == target {
                             self.history.back();
                         } else {
@@ -137,6 +182,7 @@ impl<R: Route> Router<R> {
                 let target = self.history.entries()[self.history.index() + 1].clone();
                 match self.resolve(&target, &mut guard) {
                     Resolution::Go(location) => {
+                        self.store.prune_route_except(location.path());
                         if location == target {
                             self.history.forward();
                         } else {
@@ -148,7 +194,7 @@ impl<R: Route> Router<R> {
                 }
                 true
             }
-            Intent::Push(target) | Intent::Redirect(target) => {
+            Intent::Push(target, keep_state) | Intent::Redirect(target, keep_state) => {
                 if target == *self.location() {
                     return false;
                 }
@@ -157,6 +203,11 @@ impl<R: Route> Router<R> {
                         if location == *self.location() {
                             return false;
                         }
+                        if keep_state && location.path() != old_path {
+                            self.store.migrate_route(&old_path, location.path());
+                        } else if !keep_state {
+                            self.store.prune_route_except(location.path());
+                        }
                         self.history.push(location.clone());
                         self.commit(location);
                     }
@@ -164,9 +215,19 @@ impl<R: Route> Router<R> {
                 }
                 true
             }
-            Intent::Replace(target) => {
+            Intent::Replace(target, keep_state) => {
                 match self.resolve(&target, &mut guard) {
                     Resolution::Go(location) => {
+                        if keep_state && location.path() != old_path {
+                            self.store.migrate_route(&old_path, location.path());
+                        } else if !keep_state {
+                            self.store.prune_route_except(location.path());
+                            if location.path() == old_path {
+                                // Replacing the current entry remounts
+                                // its route state, like a refresh.
+                                self.store.clear_route(location.path());
+                            }
+                        }
                         self.history.replace(location.clone());
                         self.commit(location);
                     }
@@ -189,6 +250,7 @@ impl<R: Route> Router<R> {
             self.route = R::not_found();
             return false;
         }
+        self.store.prune_route_except(location.path());
         self.history.push(location);
         self.route = R::not_found();
         self.generation += 1;

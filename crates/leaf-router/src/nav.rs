@@ -12,10 +12,11 @@ use crate::route::Route;
 /// A pending navigation intent (internal to [`Nav`]).
 #[derive(Debug, Clone)]
 pub(crate) enum Intent {
-    /// Push a location, truncating forward history.
-    Push(Location),
+    /// Push a location, truncating forward history. The flag carries
+    /// route state across the navigation.
+    Push(Location, bool),
     /// Replace the current history entry.
-    Replace(Location),
+    Replace(Location, bool),
     /// Move back one entry.
     Back,
     /// Move forward one entry.
@@ -23,7 +24,7 @@ pub(crate) enum Intent {
     /// Remount the current route (bump generation only).
     Refresh,
     /// Redirect to a location (guard runs on the target).
-    Redirect(Location),
+    Redirect(Location, bool),
     /// Navigate to the not-found route.
     NotFound,
 }
@@ -46,14 +47,31 @@ impl Nav {
     /// Returns [`RouteError`] if the path fails to parse.
     pub fn push_path(&mut self, path: &str) -> Result<(), RouteError> {
         let location = Location::parse(path)?;
-        self.pending = Some(Intent::Push(location));
+        self.pending = Some(Intent::Push(location, false));
         Ok(())
     }
 
     /// Queues a push to a typed route.
     pub fn push<R: Route>(&mut self, route: &R) {
         if let Ok(location) = Location::parse(&route.path()) {
-            self.pending = Some(Intent::Push(location));
+            self.pending = Some(Intent::Push(location, false));
+        }
+    }
+
+    /// Queues a push to `path`, carrying route state to the new route.
+    ///
+    /// # Errors
+    /// Returns [`RouteError`] if the path fails to parse.
+    pub fn push_path_keep_state(&mut self, path: &str) -> Result<(), RouteError> {
+        let location = Location::parse(path)?;
+        self.pending = Some(Intent::Push(location, true));
+        Ok(())
+    }
+
+    /// Queues a push to a typed route, carrying route state over.
+    pub fn push_keep_state<R: Route>(&mut self, route: &R) {
+        if let Ok(location) = Location::parse(&route.path()) {
+            self.pending = Some(Intent::Push(location, true));
         }
     }
 
@@ -63,18 +81,28 @@ impl Nav {
     /// Returns [`RouteError`] if the path fails to parse.
     pub fn replace_path(&mut self, path: &str) -> Result<(), RouteError> {
         let location = Location::parse(path)?;
-        self.pending = Some(Intent::Replace(location));
+        self.pending = Some(Intent::Replace(location, false));
+        Ok(())
+    }
+
+    /// Queues a replacement, carrying route state to the new route.
+    ///
+    /// # Errors
+    /// Returns [`RouteError`] if the path fails to parse.
+    pub fn replace_path_keep_state(&mut self, path: &str) -> Result<(), RouteError> {
+        let location = Location::parse(path)?;
+        self.pending = Some(Intent::Replace(location, true));
         Ok(())
     }
 
     /// Queues replacing the current entry with a location.
     pub fn replace(&mut self, location: Location) {
-        self.pending = Some(Intent::Replace(location));
+        self.pending = Some(Intent::Replace(location, false));
     }
 
     /// Queues a push to an already-parsed location.
     pub fn push_location(&mut self, location: Location) {
-        self.pending = Some(Intent::Push(location));
+        self.pending = Some(Intent::Push(location, false));
     }
 
     /// Queues moving back one history entry.
@@ -94,7 +122,7 @@ impl Nav {
 
     /// Queues a redirect to `location`; the guard runs on the target.
     pub fn redirect(&mut self, location: Location) {
-        self.pending = Some(Intent::Redirect(location));
+        self.pending = Some(Intent::Redirect(location, false));
     }
 
     /// Queues navigation to the not-found route.
