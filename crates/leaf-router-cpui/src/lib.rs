@@ -2,10 +2,17 @@
 #![deny(missing_docs)]
 //! CPUI adapter: `Link`, render glue and the version-compatibility layer.
 //!
-//! All CPUI calls live in [`compat`]; no other module may call a CPUI API
-//! directly (D-005). Future versions are absorbed by inherent-method
-//! shadowing before version-gated `cfg` is considered.
+//! All CPUI calls live in [`compat`]; no other module calls a CPUI API
+//! directly. Differences between CPUI versions are absorbed by
+//! inherent-method shadowing before version-gated configuration is
+//! considered.
 
 pub mod compat;
+pub mod hooks;
 
 pub use compat::Ui;
+pub use hooks::{
+    RouterHandle, use_is_navigating, use_layout_state, use_params, use_pathname, use_route_state,
+    use_router, use_search_params, use_selected_layout_segment, use_selected_layout_segments,
+    with_scope,
+};

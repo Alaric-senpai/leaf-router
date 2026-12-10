@@ -91,7 +91,12 @@ impl StateStore {
         state
     }
 
-    pub(crate) fn get_or_route<T: Clone + 'static>(
+    /// Returns the route-scoped state stored for `path`, creating it with
+    /// `init` on first use.
+    ///
+    /// Rendering code uses this through the navigation hooks; the router
+    /// discards the entry when navigation leaves `path`.
+    pub fn get_or_route<T: Clone + 'static>(
         &self,
         path: &str,
         init: impl FnOnce() -> T,
@@ -99,7 +104,12 @@ impl StateStore {
         self.get_or(route_scope(path), init)
     }
 
-    pub(crate) fn get_or_layout<T: Clone + 'static>(
+    /// Returns the layout-scoped state stored for `scope`, creating it with
+    /// `init` on first use.
+    ///
+    /// Layout state persists until its scope is released with
+    /// [`StateStore::retain_layout_scopes`].
+    pub fn get_or_layout<T: Clone + 'static>(
         &self,
         scope: &str,
         init: impl FnOnce() -> T,

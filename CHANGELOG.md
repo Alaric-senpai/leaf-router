@@ -28,6 +28,10 @@ entries that break compatibility start with `**Breaking**`.
   remounted by refresh, and can be carried across a navigation with
   keep-state intents; layout state persists while its scope is
   retained.
+- Navigation hooks (`leaf-router-cpui`): scoped access to the current
+  pathname, route parameters, search parameters, selected layout
+  segment, navigation state, and route and layout state during
+  rendering. Hooks return `None` outside a rendering scope.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI
