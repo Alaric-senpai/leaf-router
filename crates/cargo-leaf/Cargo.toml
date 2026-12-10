@@ -11,3 +11,4 @@ name = "cargo-leaf"
 path = "src/main.rs"
 
 [dependencies]
+leaf-router-build.workspace = true

@@ -45,6 +45,11 @@ entries that break compatibility start with `**Breaking**`.
   back and forward navigation, and can be read back and reapplied through
   `leaf_router_cpui::scroll_offset` and `restore_scroll` where the CPUI
   version supports it.
+- Command-line tool (`cargo leaf`): `new` scaffolds an application,
+  `add page|layout|not-found` writes route file stubs without overwriting
+  existing files, `routes` prints the route tree (optionally as JSON), and
+  `check` validates a routes directory and reports missing or unrecognized
+  files.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI
