@@ -65,7 +65,9 @@ export default defineConfig({
 					items: [
 						{ label: 'Route file conventions', slug: 'reference/route-file-conventions' },
 						{ label: 'Generated code', slug: 'reference/generated-code' },
-						{ label: 'Router API', slug: 'reference/router-api' },
+						{ label: 'Core API', slug: 'reference/core-api' },
+						{ label: 'CPUI adapter', slug: 'reference/cpui-adapter' },
+						{ label: 'Build crate', slug: 'reference/build-crate' },
 						{ label: 'CLI', slug: 'reference/cli' },
 						{ label: 'Configuration', slug: 'reference/configuration' },
 						{ label: 'Errors and diagnostics', slug: 'reference/errors-and-diagnostics' },
