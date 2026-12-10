@@ -9,7 +9,7 @@ throwaway projects**.
 - `capabilities.toml` — every CPUI API the adapter touches, its first version
   (`since`), the fallback on older versions, and the strategy used to absorb
   the difference. Single source of truth; the docs-site Compatibility page is
-  generated from it. No `VERIFY` markers are allowed to remain.
+  generated from it. Every entry must record a verified first version.
 - `versions.toml` — the CPUI versions under test.
 - `.work/<version>/` — generated throwaway projects (git-ignored).
 
