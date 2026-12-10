@@ -69,6 +69,19 @@ impl<R: Route> Router<R> {
         self.history.current()
     }
 
+    /// The scroll offset stored for the current history entry, in
+    /// pixels. Offsets are stored per entry and survive back and
+    /// forward navigation; a newly pushed or replaced entry starts
+    /// at the top (offset 0).
+    pub fn current_scroll_offset(&self) -> f32 {
+        self.history.scroll_offset()
+    }
+
+    /// Stores the scroll offset for the current history entry.
+    pub fn set_current_scroll_offset(&mut self, offset: f32) {
+        self.history.set_current_scroll_offset(offset);
+    }
+
     /// Monotonic counter bumped on every applied navigation/refresh.
     pub fn generation(&self) -> u64 {
         self.generation

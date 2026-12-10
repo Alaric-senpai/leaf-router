@@ -11,7 +11,7 @@ pub mod compat;
 pub mod hooks;
 pub mod link;
 
-pub use compat::{Ui, poll_back_forward, set_title};
+pub use compat::{Ui, poll_back_forward, restore_scroll, scroll_offset, set_title};
 pub use hooks::{
     RouterHandle, use_is_navigating, use_layout_state, use_params, use_pathname, use_route_state,
     use_router, use_search_params, use_selected_layout_segment, use_selected_layout_segments,

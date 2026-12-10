@@ -7,6 +7,7 @@ use crate::location::Location;
 #[derive(Debug, Clone)]
 pub struct History {
     entries: Vec<Location>,
+    scrolls: Vec<f32>,
     cursor: usize,
     capacity: usize,
 }
@@ -17,6 +18,7 @@ impl History {
     pub fn with_capacity(initial: Location, capacity: usize) -> Self {
         Self {
             entries: vec![initial],
+            scrolls: vec![0.0],
             cursor: 0,
             capacity: capacity.max(1),
         }
@@ -38,20 +40,46 @@ impl History {
         self.entries[self.cursor].clone()
     }
 
+    /// The scroll offset stored for the entry at the cursor, in pixels.
+    pub fn scroll_offset(&self) -> f32 {
+        self.scrolls.get(self.cursor).copied().unwrap_or(0.0)
+    }
+
+    /// Every stored scroll offset, aligned with [`History::entries`].
+    pub fn scroll_offsets(&self) -> &[f32] {
+        &self.scrolls
+    }
+
+    /// Stores `offset` (in pixels) for the entry at the cursor. The
+    /// value is restored by the application after rendering that entry;
+    /// see the scroll restoration guide.
+    pub fn set_current_scroll_offset(&mut self, offset: f32) {
+        if let Some(slot) = self.scrolls.get_mut(self.cursor) {
+            *slot = offset;
+        }
+    }
+
     /// Pushes a new entry, truncating any forward entries.
     pub fn push(&mut self, location: Location) {
         self.entries.truncate(self.cursor + 1);
+        self.scrolls.truncate(self.cursor + 1);
         self.entries.push(location);
+        self.scrolls.push(0.0);
         self.cursor += 1;
         while self.entries.len() > self.capacity {
             self.entries.remove(0);
+            self.scrolls.remove(0);
             self.cursor = self.cursor.saturating_sub(1);
         }
     }
 
-    /// Replaces the entry at the cursor without moving it.
+    /// Replaces the entry at the cursor without moving it. The stored
+    /// scroll offset for the entry resets to the top.
     pub fn replace(&mut self, location: Location) {
         self.entries[self.cursor] = location;
+        if let Some(slot) = self.scrolls.get_mut(self.cursor) {
+            *slot = 0.0;
+        }
     }
 
     /// Moves one entry back; returns false at the boundary.
@@ -130,8 +158,10 @@ impl History {
             locations.drain(..drop);
         }
         let cursor = locations.len() - 1;
+        let scrolls = vec![0.0; locations.len()];
         Ok(Self {
             entries: locations,
+            scrolls,
             cursor,
             capacity,
         })

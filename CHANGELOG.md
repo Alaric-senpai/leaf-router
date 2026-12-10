@@ -40,6 +40,11 @@ entries that break compatibility start with `**Breaking**`.
 - Route guards and page titles: a root `guard.rs` can allow or redirect
   navigations through the generated `guard` function, and a
   `pub const TITLE` in a page sets the window title when the page renders.
+- Scroll restoration: a scroll offset is stored for every history entry
+  (`Router::current_scroll_offset` / `set_current_scroll_offset`), survives
+  back and forward navigation, and can be read back and reapplied through
+  `leaf_router_cpui::scroll_offset` and `restore_scroll` where the CPUI
+  version supports it.
 - Example application (`examples/hello`): a runnable app exercising a
   root layout, dynamic segments, catch-all and optional catch-all
   routes, and a not-found page. Builds and type-checks against CPUI

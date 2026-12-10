@@ -47,6 +47,25 @@ pub trait SetScrollOffsetFallback {
 
 impl SetScrollOffsetFallback for cpui::Ui<'_> {}
 
+/// Reads the vertical scroll offset of a scroll area, in pixels.
+/// Returns 0 on the CPUI versions that provide no scroll offset query.
+pub fn scroll_offset(ui: &Ui<'_>, area: &Response) -> f32 {
+    // The inherent method wins where present; the trait is needed only
+    // on older versions, so the import is unused there by design.
+    #[allow(unused_imports)]
+    use ScrollOffsetFallback as _;
+    ui.scroll_offset(area)
+}
+
+/// Requests that a scroll area be scrolled to `offset` pixels. This is
+/// a silent no-op on the CPUI versions that provide no scroll control,
+/// so a feature built on it must degrade gracefully there.
+pub fn restore_scroll(ui: &mut Ui<'_>, area: &Response, offset: f32) {
+    #[allow(unused_imports)]
+    use SetScrollOffsetFallback as _;
+    ui.set_scroll_offset(area, offset);
+}
+
 /// CPUI widget types used by the adapter's widgets.
 pub use cpui::{Element, Response, Widget};
 
