@@ -1,136 +1,150 @@
-//! Shared building blocks for the tutorial pages: headers, stat rows,
-//! and the router inspector panel shown on every screen.
+//! Shared building blocks for the tutorial pages.
 //!
-//! The inspector is the point of this example. Every page renders it, so
-//! you can watch the router's answers — path, generation, history
-//! capabilities, parameters, and search params — change as you navigate.
+//! The shell, sidebar, and inspector live here so every screen looks and
+//! behaves the same way. The inspector is the point of the example: it
+//! reads router state through hooks on every frame, so you can watch the
+//! answers change as you navigate.
 
 use cpui::{IconName, Ui};
 
-/// Page heading block: a small muted kicker, the title, and a lede line.
+/// A short accent label above a page heading.
 pub fn page_header(ui: &mut Ui<'_>, kicker: &str, title: &str, lede: &str) {
-    ui.column().gap(6).children(|ui| {
+    let accent = ui.theme().accent;
+    ui.column().w_fill().gap(6).children(|ui| {
         ui.text(kicker.to_owned())
             .mono()
             .text_sm()
-            .muted()
-            .font_medium();
-        ui.heading(title.to_owned()).font_bold();
-        ui.text(lede.to_owned()).muted();
+            .font_semibold()
+            .text_color(accent);
+        ui.heading(title.to_owned()).font_bold().w_fill();
+        ui.text(lede.to_owned()).muted().w_fill();
     });
 }
 
-/// One label/value line, used by the inspector and page stat blocks.
+/// A label/value pair. The fixed-width label keeps values inside the
+/// panel even when the window is narrow; long values wrap instead of
+/// being pushed past the edge.
 pub fn stat_row(ui: &mut Ui<'_>, label: &str, value: &str) {
-    ui.row().w_fill().justify_between().gap(12).children(|ui| {
-        ui.text(label.to_owned()).muted().text_sm();
-        ui.text(value.to_owned()).mono().font_medium().text_sm();
+    ui.row().w_fill().gap(8).children(|ui| {
+        ui.text(label.to_owned()).w(96).muted().text_sm();
+        ui.text(value.to_owned()).mono().text_sm().w_fill();
     });
 }
 
-/// Small section label for grouping content on a page.
+/// A small, quiet section heading inside a panel.
 pub fn section_label(ui: &mut Ui<'_>, text: &str) {
     ui.text(text.to_owned())
         .mono()
         .text_sm()
-        .muted()
-        .font_semibold();
+        .font_semibold()
+        .muted();
 }
 
-/// Live router state, read through the hooks. Rendered on every screen.
+/// Live router state, read through the hooks and rendered on every screen.
 pub fn inspector(ui: &mut Ui<'_>, app: &crate::AppState) {
-    ui.column().gap(8).children(|ui| {
-        ui.row().items_center().gap(8).children(|ui| {
-            ui.button("Router inspector")
-                .icon(IconName::Zap)
-                .icon_only()
-                .ghost()
-                .tooltip("Router inspector")
-                .disabled(true);
-            ui.text("Router inspector").font_semibold();
-        });
-        ui.text("Live hook values for this frame.")
-            .muted()
-            .text_sm();
+    let router = leaf_router_cpui::use_router();
+    let accent = ui.theme().accent;
+    ui.column().w_fill().h_fill().children(|ui| {
+        ui.scroll()
+            .both_axes()
+            .w_fill()
+            .h_fill()
+            .children_with_response(|ui| {
+                ui.column().w_fill().gap(8).children(|ui| {
+                    ui.row().w_fill().items_center().gap(8).children(|ui| {
+                        ui.text("Router inspector").font_semibold().w_fill();
+                        ui.text("LIVE")
+                            .mono()
+                            .text_sm()
+                            .font_semibold()
+                            .text_color(accent);
+                    });
+                    ui.text("Hook values for this frame").muted().text_sm();
+                    ui.separator();
 
-        if let Some(router) = leaf_router_cpui::use_router() {
-            stat_row(ui, "pathname", router.pathname());
-            stat_row(ui, "generation", &router.generation().to_string());
-            stat_row(
-                ui,
-                "can go back / forward",
-                &format!(
-                    "{} / {}",
-                    yes_no(router.can_go_back()),
-                    yes_no(router.can_go_forward())
-                ),
-            );
-            stat_row(ui, "segments", &router.segments().join(" / "));
-        }
-        stat_row(
-            ui,
-            "is navigating",
-            yes_no(leaf_router_cpui::use_is_navigating().unwrap_or(false)),
-        );
-        stat_row(ui, "first segment", &segment_text());
-        stat_row(ui, "signed in", yes_no(app.signed_in));
-        stat_row(ui, "scroll offset", &format!("{:.0} px", app.scroll_offset));
+                    if let Some(router) = &router {
+                        stat_row(ui, "pathname", router.pathname());
+                        stat_row(ui, "generation", &router.generation().to_string());
+                        stat_row(
+                            ui,
+                            "history",
+                            &format!(
+                                "{} / {}",
+                                yes_no(router.can_go_back()),
+                                yes_no(router.can_go_forward())
+                            ),
+                        );
+                        stat_row(ui, "segments", &router.segments().join(" / "));
+                    }
+                    stat_row(
+                        ui,
+                        "navigating",
+                        yes_no(leaf_router_cpui::use_is_navigating().unwrap_or(false)),
+                    );
+                    stat_row(ui, "scope", &segment_text());
+                    stat_row(ui, "signed in", yes_no(app.signed_in));
+                    stat_row(ui, "scroll", &format!("{:.0} px", app.scroll_offset));
 
-        section_label(ui, "Params");
-        match leaf_router_cpui::use_params() {
-            Some(params) if !params.is_empty() => {
-                for (key, value) in params.iter() {
-                    let text = match value {
-                        leaf_router::ParamValue::One(v) => v.clone(),
-                        leaf_router::ParamValue::Many(v) => v.join(", "),
-                    };
-                    stat_row(ui, key, &text);
-                }
-            }
-            _ => {
-                ui.text("—").muted().text_sm();
-            }
-        }
+                    ui.separator();
+                    section_label(ui, "Params");
+                    match leaf_router_cpui::use_params() {
+                        Some(params) if !params.is_empty() => {
+                            for (key, value) in params.iter() {
+                                let text = match value {
+                                    leaf_router::ParamValue::One(v) => v.clone(),
+                                    leaf_router::ParamValue::Many(v) => v.join(", "),
+                                };
+                                stat_row(ui, key, &text);
+                            }
+                        }
+                        _ => stat_row(ui, "none", "—"),
+                    }
 
-        section_label(ui, "Search params");
-        match leaf_router_cpui::use_search_params() {
-            Some(params) if !params.is_empty() => {
-                for (key, value) in params.iter() {
-                    stat_row(ui, key, value);
-                }
-            }
-            _ => {
-                ui.text("—").muted().text_sm();
-            }
-        }
+                    ui.separator();
+                    section_label(ui, "Search params");
+                    match leaf_router_cpui::use_search_params() {
+                        Some(params) if !params.is_empty() => {
+                            for (key, value) in params.iter() {
+                                stat_row(ui, key, value);
+                            }
+                        }
+                        _ => stat_row(ui, "none", "—"),
+                    }
 
-        section_label(ui, "History");
-        if let Some(router) = leaf_router_cpui::use_router() {
-            ui.row().gap(6).children(|ui| {
-                if ui
-                    .button("Back")
-                    .icon(IconName::ChevronLeft)
-                    .disabled(!router.can_go_back())
-                    .clicked()
-                {
-                    router.back();
-                }
-                if ui
-                    .button("Forward")
-                    .icon(IconName::ChevronRight)
-                    .disabled(!router.can_go_forward())
-                    .clicked()
-                {
-                    router.forward();
-                }
-                if ui.button("Refresh").icon(IconName::RotateCcw).clicked() {
-                    router.refresh();
-                }
+                    ui.separator();
+                    section_label(ui, "History intents");
+                    if let Some(router) = &router {
+                        ui.row().w_fill().gap(4).children(|ui| {
+                            if ui
+                                .button("Back")
+                                .icon(IconName::ChevronLeft)
+                                .w_fill()
+                                .disabled(!router.can_go_back())
+                                .clicked()
+                            {
+                                router.back();
+                            }
+                            if ui
+                                .button("Forward")
+                                .icon(IconName::ChevronRight)
+                                .w_fill()
+                                .disabled(!router.can_go_forward())
+                                .clicked()
+                            {
+                                router.forward();
+                            }
+                        });
+                        if ui
+                            .button("Refresh")
+                            .icon(IconName::RotateCcw)
+                            .w_fill()
+                            .clicked()
+                        {
+                            router.refresh();
+                        }
+                    }
+                });
             });
-        }
-        ui.text("History buttons queue the same intents as Nav.")
-            .muted()
-            .text_sm();
     });
 }
 
@@ -139,5 +153,5 @@ fn yes_no(value: bool) -> &'static str {
 }
 
 fn segment_text() -> String {
-    leaf_router_cpui::use_selected_layout_segment().unwrap_or_else(|| "—".to_owned())
+    leaf_router_cpui::use_selected_layout_segment().unwrap_or_else(|| "root".to_owned())
 }

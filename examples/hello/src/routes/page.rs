@@ -1,5 +1,5 @@
 use super::Params;
-use cpui::Align;
+use cpui::{IconName, Ui};
 use leaf_router_cpui::Link;
 
 pub fn page(
@@ -8,37 +8,43 @@ pub fn page(
     nav: &leaf_router::Nav,
     _params: &Params<'_>,
 ) {
-    ui.column().w_fill().p(24).gap(20).children(|ui| {
-        // docs:start home-page
+    let accent = ui.theme().accent;
+    ui.column().w_fill().p(20).gap(16).children(|ui| {
         ui.column()
             .w_fill()
-            .justify_center()
-            .items_center()
-            .gap(10)
+            .bg_surface()
+            .bordered()
+            .rounded_md()
+            .shadow_sm()
+            .p(18)
+            .gap(8)
             .children(|ui| {
-                ui.text("LEAF ROUTER")
-                    .line_height(80)
-                    .font_bold()
+                ui.text("FILE-BASED ROUTING FOR CPUI")
                     .mono()
-                    .w_fill()
-                    .text_align(Align::Center)
-                    .text_size(64);
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(accent);
+                ui.text("Routing, made visible.")
+                    .text_size(26)
+                    .font_bold()
+                    .w_fill();
                 ui.text(
-                    "File-based routing for CPUI apps, inspired by the Next.js App Router.",
+                    "Navigate anywhere in this app and watch the inspector on the right report live router state.",
                 )
-                .text_align(Align::Center)
                 .muted()
-                .font_medium();
-                ui.row().gap(8).pt(6).children(|ui| {
+                .w_fill();
+
+                // docs:start home-page
+                ui.row().gap(8).pt(4).children(|ui| {
                     let _ = ui.add(Link::new("Read the tour", crate::Route::About));
                     if ui.button("Open user 42").primary().clicked() {
                         let _ = nav.push_path("/users/42");
                     }
                 });
+                // docs:end home-page
             });
-        // docs:end home-page
 
-        crate::ui_kit::section_label(ui, "Every screen in this app, proving one feature");
+        crate::ui_kit::section_label(ui, "Explore the router");
         feature_card(
             ui,
             "File-based routes",
@@ -78,7 +84,7 @@ pub fn page(
 }
 
 fn feature_card(
-    ui: &mut cpui::Ui<'_>,
+    ui: &mut Ui<'_>,
     title: &str,
     body: &str,
     target: crate::Route,
@@ -87,12 +93,21 @@ fn feature_card(
     ui.column()
         .w_fill()
         .bg_surface()
+        .bordered()
         .rounded_md()
         .p(14)
         .gap(6)
         .children(|ui| {
             ui.text(title.to_owned()).font_semibold();
-            ui.text(body.to_owned()).muted();
-            let _ = ui.add(Link::new(link_label.to_owned(), target));
+            ui.text(body.to_owned()).muted().w_fill();
+            if ui
+                .button(link_label.to_owned())
+                .icon(IconName::ArrowUpRight)
+                .link()
+                .clicked()
+            {
+                let _ = leaf_router_cpui::use_router()
+                    .map(|router| router.push(&target));
+            }
         });
 }

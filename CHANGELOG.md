@@ -100,6 +100,12 @@ entries that break compatibility start with `**Breaking**`.
 
 ### Changed
 
+- Both example applications were reworked into a consistent, readable
+  application shell: a toolbar, a full-height grouped sidebar with active
+  route highlighting, a lightly tinted content area, and a scrollable
+  inspector that reports live router state without clipping. The home
+  hero no longer wraps into fragments, section labels are quiet, and
+  accent color is reserved for active navigation and status.
 - **Breaking**: `leaf-router-cpui` no longer re-exports CPUI types.
   Applications name `cpui::Ui` (and related types from their own `cpui`
   dependency) in page, layout, and not-found signatures, and generated
