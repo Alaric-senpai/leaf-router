@@ -3,6 +3,7 @@ name = "leaf-router-cpui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "CPUI adapter for leaf-router"
 # CPUI's own MSRV is 1.89, so the adapter cannot use the workspace's 1.85 floor.
 rust-version = "1.89"

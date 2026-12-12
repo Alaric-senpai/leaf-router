@@ -74,7 +74,10 @@ fn copy_templates(src: &Path, dest: &Path) -> Result<(), String> {
 
 fn docs_check() -> ExitCode {
     let root = workspace_root();
-    let expected_ignored = ["docs", "docs/PROGRESS.md"];
+    // Probe files under docs/, not the directory itself: git only matches
+    // directory ignore patterns for directories that exist, and a fresh
+    // checkout has no docs/ directory yet.
+    let expected_ignored = ["docs/PROGRESS.md", "docs/DECISIONS.md"];
     let must_not_ignore = ["sites/docs/astro.config.mjs"];
     let mut ok = true;
     for p in expected_ignored {

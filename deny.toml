@@ -1,0 +1,55 @@
+# Dependency policy for `cargo deny` (run in CI on every push and pull
+# request). The publishable crates keep permissive dependency trees: only
+# permissive licenses are allowed anywhere in the workspace graph, and
+# copyleft licenses are rejected outright.
+
+[licenses]
+unlicensed = "deny"
+copyleft = "deny"
+default = "deny"
+confidence-threshold = 0.8
+
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CDLA-Permissive-2.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+]
+
+[advisories]
+# Fail on known vulnerabilities in the resolved graph.
+vulnerability = "deny"
+unmaintained = "warn"
+yanked = "deny"
+notice = "warn"
+
+# quick-xml 0.38 enters through zbus_xml (CPUI's Linux accessibility
+# stack) and is pinned below the patched releases by that chain's semver
+# requirements; the router crates never parse XML. Remove these entries
+# when the chain allows quick-xml >= 0.39.
+ignore = [
+    { id = "RUSTSEC-2026-0194", reason = "transitive via zbus_xml, semver-pinned below patched range" },
+    { id = "RUSTSEC-2026-0195", reason = "transitive via zbus_xml, semver-pinned below patched range" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -79,4 +79,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The action builds cargo-deny with the musl toolchain; install it
+      # first so the repository toolchain file does not shadow the override.
+      - name: Install the static toolchain the deny action builds with
+        run: rustup toolchain install stable-x86_64-unknown-linux-musl
       - uses: EmbarkStudios/cargo-deny-action@v2
