@@ -382,18 +382,43 @@ const HELLO_BASELINE_BYTES: u64 = 8_499_840;
 /// (10_000 basis points = 100%).
 const SIZE_BUDGET_BASIS_POINTS: i128 = 1_000;
 
+/// Ensure the reference project exists under `compat/.work/`, seeding it
+/// from the tracked sources in `compat/size-hello/` when missing (fresh
+/// checkouts have no `compat/.work/`). Returns the project directory.
+fn ensure_size_project(root: &Path) -> Result<PathBuf, String> {
+    let project = root.join("compat/.work/size-hello-0.2.1");
+    if project.join("Cargo.toml").exists() {
+        return Ok(project);
+    }
+    let source = root.join("compat/size-hello");
+    let src_dir = project.join("src");
+    fs::create_dir_all(&src_dir).map_err(|e| format!("create {}: {e}", src_dir.display()))?;
+    fs::copy(source.join("Cargo.toml"), project.join("Cargo.toml"))
+        .map_err(|e| format!("copy size reference manifest: {e}"))?;
+    fs::copy(source.join("src/main.rs"), src_dir.join("main.rs"))
+        .map_err(|e| format!("copy size reference source: {e}"))?;
+    Ok(project)
+}
+
 /// Report the size of a release binary against the hello-example
 /// baseline. Usage: `cargo xtask size [path-to-binary]`. Without an
-/// argument, the reference project under `compat/.work/size-hello-0.2.1`
-/// is built if its binary is missing.
+/// argument, the reference project (tracked sources in
+/// `compat/size-hello/`, built under `compat/.work/size-hello-0.2.1`) is
+/// built if its binary is missing.
 fn size_check(args: &[String]) -> ExitCode {
     let root = workspace_root();
-    let project = root.join("compat/.work/size-hello-0.2.1");
+    let project = match ensure_size_project(&root) {
+        Ok(project) => project,
+        Err(e) => {
+            eprintln!("size: FAIL {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let binary = match args.first() {
         Some(path) => PathBuf::from(path),
         None => project.join("target/release/size-hello"),
     };
-    if args.is_empty() && !binary.exists() && project.join("Cargo.toml").exists() {
+    if args.is_empty() && !binary.exists() {
         println!("size: building reference hello example ...");
         let build = Command::new("cargo")
             .args(["build", "--release"])
@@ -1011,5 +1036,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn ensure_size_project_seeds_from_tracked_sources() {
+        let root = env::temp_dir().join(format!("leaf-xtask-size-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("compat/size-hello/src");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(root.join("compat/size-hello/Cargo.toml"), "[package]\n").unwrap();
+        fs::write(source.join("main.rs"), "fn main() {}\n").unwrap();
+
+        let project = ensure_size_project(&root).unwrap();
+        assert!(project.join("Cargo.toml").exists());
+        assert!(project.join("src/main.rs").exists());
+        // A second call reuses the seeded project instead of failing.
+        let again = ensure_size_project(&root).unwrap();
+        assert_eq!(project, again);
+        let _ = fs::remove_dir_all(&root);
     }
 }
