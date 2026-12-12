@@ -2,13 +2,41 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  branch-policy:
+    name: branch-policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pull request branches
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$BASE_REF" in
+            dev)
+              echo "branch-policy: pull request into dev is allowed."
+              ;;
+            main)
+              if [ "$HEAD_REF" = "dev" ]; then
+                echo "branch-policy: dev may merge into main."
+                exit 0
+              fi
+              echo "::error::branch-policy: only dev may merge into main (got branch '$HEAD_REF')."
+              exit 1
+              ;;
+            *)
+              echo "::error::branch-policy: pull requests must target dev (got base '$BASE_REF')."
+              exit 1
+              ;;
+          esac
+
   fmt-clippy-test:
     name: fmt / clippy / test (${{ matrix.os }})
     strategy:

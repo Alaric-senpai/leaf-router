@@ -157,3 +157,28 @@ Promote to public docs?
 - Consequences: applications already depend on CPUI for the `App`
   trait, so nothing new is required of them; editor navigation works
   against the application's chosen version on every CPUI release.
+
+## D-021: Branch policy and automatic releases
+- Date: 2026-12-12
+- Status: accepted
+- Context: The crates are ready for their first crates.io release, and
+  the human wants a strict two-branch model: all development lands on
+  `dev` through pull requests with all checks passing; only `dev` may
+  merge into `main`; such a merge builds, publishes to crates.io, and
+  creates a GitHub release. Other branches may only target `dev`.
+- Options considered: (A) keep manual dispatch releases — rejected by
+  the human's explicit workflow; (B) verified the merge directly in
+  the release workflow (chosen); (C) third-party protection apps —
+  overkill.
+- Decision: `dev` is the development branch; `main` accepts only
+  merges from `dev`. The release workflow treats a push to `main` as
+  a release only when it is a merge commit whose second parent is
+  reachable from `origin/dev`; any other push skips publishing.
+  Manual dispatch remains as an owner-only override. Merge commits
+  only (no squash/rebase), so ancestry stays machine-verifiable.
+  Branch protection requires PRs and passing checks on both branches;
+  the branch-policy CI job enforces the base/head rules as a backstop.
+- Consequences: cutting a release is a version bump, a dated
+  CHANGELOG section, and a `dev` → `main` merge. Agents never trigger
+  releases manually or run `cargo publish` without explicit human
+  instruction (AGENTS §0/§12).
