@@ -22,7 +22,8 @@ CLI crates do not depend on CPUI at all and are unaffected by CPUI releases.
 | 0.1.3 | Supported floor — the oldest release the adapter compiles against |
 | 0.1.4 | Newest 0.1.x; adds back/forward input, middle-click, scroll offsets |
 | 0.2.0 | First 0.2.x (includes upstream breaking changes in styling/icon APIs) |
-| 0.2.1 | Newest published release |
+| 0.2.1 | Previous release |
+| 0.3.0 | Newest published release |
 | `git:dev` | Upstream development branch — exercised daily by the canary, allowed to fail |
 
 The example applications are built against both the floor (0.1.3) and the

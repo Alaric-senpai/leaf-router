@@ -138,7 +138,7 @@ fn compat_harness(args: &[String]) -> ExitCode {
         .filter(|a| *a != "--canary")
         .collect();
     let versions: Vec<String> = if explicit.is_empty() {
-        ["0.1.3", "0.1.4", "0.2.0", "0.2.1"]
+        ["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0"]
             .iter()
             .map(|s| s.to_string())
             .collect()
@@ -329,23 +329,41 @@ fn encode_screenshot_png(raw_path: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Unique `cpui` versions in a project's `cargo tree` output.
+/// Unique `cpui` versions in a project's resolved dependency graph.
+///
+/// Read from `Cargo.lock` rather than parsing `cargo tree` text: the tree
+/// renderer's package format changes between Cargo releases, which once
+/// made this return an empty set and failed every compatibility leg.
 fn cpui_versions(dir: &Path) -> std::collections::BTreeSet<String> {
     let mut found = std::collections::BTreeSet::new();
-    let tree = Command::new("cargo")
-        .args(["tree", "--format", "{p}"])
-        .current_dir(dir)
-        .output();
-    if let Ok(out) = tree {
-        for line in String::from_utf8_lossy(&out.stdout).lines() {
-            let line = line.trim().trim_start_matches(['├', '└', '─', ' ']);
-            if let Some(rest) = line.strip_prefix("cpui v") {
-                let v: String = rest
-                    .chars()
-                    .take_while(|c| c.is_ascii_digit() || *c == '.')
-                    .collect();
-                found.insert(v);
+    let lock = match fs::read_to_string(dir.join("Cargo.lock")) {
+        Ok(text) => text,
+        Err(_) => return found,
+    };
+    // Lock entries are `[[package]]` blocks; find the one named "cpui".
+    let mut in_package = false;
+    let mut is_cpui = false;
+    for line in lock.lines() {
+        let line = line.trim();
+        match line {
+            "[[package]]" => {
+                in_package = true;
+                is_cpui = false;
             }
+            _ if line.starts_with('[') => {
+                in_package = false;
+                is_cpui = false;
+            }
+            _ if in_package && line == "name = \"cpui\"" => is_cpui = true,
+            _ if in_package && is_cpui && line.starts_with("version = \"") => {
+                let v = line
+                    .trim_start_matches("version = \"")
+                    .trim_end_matches('"')
+                    .to_string();
+                found.insert(v);
+                is_cpui = false;
+            }
+            _ => {}
         }
     }
     found

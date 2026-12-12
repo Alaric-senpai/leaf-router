@@ -97,6 +97,11 @@ entries that break compatibility start with `**Breaking**`.
   take `nav: &Nav` instead of `&mut Nav`, `Router::apply` takes `&Nav`,
   and application wiring simplifies to `Rc::new(Nav::new())` passed
   directly to `render` and `apply`.
+- The `cargo xtask compat` harness now reads resolved CPUI versions
+  from `Cargo.lock` instead of parsing `cargo tree` text output, whose
+  package format varies between Cargo releases (a failed parse had
+  failed every compatibility leg). CPUI 0.3.0 is now part of the
+  tested matrix; the adapter type-checks against it unchanged.
 
 ### Changed
 

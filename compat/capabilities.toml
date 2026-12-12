@@ -1,5 +1,5 @@
 # Capability table: single source of truth for every CPUI API the adapter touches.
-# Verified 2026-12-10 against crates.io sources of 0.1.3/0.1.4/0.2.0/0.2.1 and
+# Verified 2026-12-12 against crates.io sources of 0.1.3 through 0.3.0 and
 # CPUI's CHANGELOG. The docs-site Compatibility page is generated from this file.
 # Strategy values: "inherent" = call CPUI directly; "shadow-trait" = extension
 # trait in crates/leaf-router-cpui/src/compat.rs provides a fallback for older
