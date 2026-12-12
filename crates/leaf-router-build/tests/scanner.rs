@@ -58,6 +58,11 @@ fn duplicate_pattern_via_groups_is_error() {
     );
 }
 
+// Case-only duplicates cannot exist as separate directories on
+// case-insensitive filesystems (default APFS/NTFS), so the fixture
+// itself collapses there. The detection is plain string comparison and
+// is covered on case-sensitive systems.
+#[cfg(not(any(target_os = "macos", windows)))]
 #[test]
 fn case_only_duplicate_is_error() {
     let err = scan(&fixture("conflict_case")).expect_err("case dup must fail");
