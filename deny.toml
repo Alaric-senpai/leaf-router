@@ -2,12 +2,14 @@
 # request). The publishable crates keep permissive dependency trees: only
 # permissive licenses are allowed anywhere in the workspace graph, and
 # copyleft licenses are rejected outright.
+#
+# Written against the cargo-deny 0.22 configuration schema: licenses are
+# denied unless explicitly allowed, and every vulnerability advisory is an
+# error (individual advisories can be ignored below).
 
 [licenses]
-unlicensed = "deny"
-copyleft = "deny"
-default = "deny"
 confidence-threshold = 0.8
+unused-allowed-license = "allow"
 
 allow = [
     "MIT",
@@ -28,11 +30,8 @@ allow = [
 ]
 
 [advisories]
-# Fail on known vulnerabilities in the resolved graph.
-vulnerability = "deny"
-unmaintained = "warn"
+# Known vulnerabilities fail the check by default; yanked releases do too.
 yanked = "deny"
-notice = "warn"
 
 # quick-xml 0.38 enters through zbus_xml (CPUI's Linux accessibility
 # stack) and is pinned below the patched releases by that chain's semver
