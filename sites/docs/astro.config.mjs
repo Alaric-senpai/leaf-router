@@ -45,6 +45,7 @@ export default defineConfig({
 						{ label: 'Scroll restoration', slug: 'concepts/scroll-restoration' },
 						{ label: 'Multiple windows', slug: 'concepts/multiple-windows' },
 						{ label: 'The immediate-mode model', slug: 'concepts/immediate-mode' },
+						{ label: 'Performance', slug: 'concepts/performance' },
 						{ label: 'Security', slug: 'concepts/security' },
 					],
 				},
