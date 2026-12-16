@@ -58,7 +58,7 @@ impl<R: Route> Link<R> {
     /// key held, or middle click) instead of navigating the current
     /// window. Plain clicks navigate normally. The application
     /// consumes the request after render via
-    /// [`WindowRouters`](crate::WindowRouters); where the platform
+    /// [`crate::WindowRouters`]; where the platform
     /// supports a single window, the request has no effect.
     pub fn new_window(mut self) -> Self {
         self.new_window = true;

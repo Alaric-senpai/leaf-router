@@ -1,4 +1,4 @@
-//! Code generation: turn a [`RouteTree`](crate::scanner::RouteTree) into
+//! Code generation: turn a [`crate::scanner::RouteTree`] into
 //! the `leaf_routes.rs` file included by the consuming app.
 
 use crate::error::BuildError;
