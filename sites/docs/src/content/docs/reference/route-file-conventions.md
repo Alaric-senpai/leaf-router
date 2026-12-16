@@ -127,7 +127,7 @@ route, regardless of filesystem enumeration order.
 ## Build-time conflicts
 
 Ambiguity is a **build error**, never a runtime surprise. The error names
-the files involved. The conflict catalogue:
+the files involved. The conflict catalog:
 
 | Situation | Why it errors |
 |---|---|

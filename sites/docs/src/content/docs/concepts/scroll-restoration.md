@@ -72,7 +72,7 @@ operation carries them along:
 Scroll-offset control arrived in CPUI 0.1.4. The helpers compile and run
 on every supported CPUI version: on versions without scroll control they
 read `0` and treat restoration as a no-op. Content remains fully
-reachable in that case — navigation simply starts at the top of the new
+reachable in that case — navigation starts at the top of the new
 page; only position recall is unavailable.
 
 ## See also

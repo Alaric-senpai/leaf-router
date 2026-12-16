@@ -38,7 +38,7 @@ or `npm run build`).
   re-export CPUI.
 - **The core crate stays dependency-free.** `leaf-router` has no
   third-party dependencies and no CPUI dependency; new dependencies
-  elsewhere need a clear justification (size, licence, maintenance).
+  elsewhere need a clear justification (size, license, maintenance).
 - **Public API needs worked examples.** Every public item carries a doc
   comment with a runnable example, and user-facing behavior changes are
   documented on this site and in `CHANGELOG.md` in the same change.

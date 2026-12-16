@@ -201,7 +201,7 @@ the `StateStore`.
 | `apply(&nav, guard)` | apply with guard closure `FnMut(&Location) -> GuardDecision` |
 | `apply_without_guard(&nav)` | apply, always allowing |
 
-## State\<T\> and StateStore
+## `State<T>` and `StateStore`
 
 `State<T>` (`T: Clone + 'static`) is the handle from
 `route_state`/`layout_state` and the state hooks:

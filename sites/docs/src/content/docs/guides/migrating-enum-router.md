@@ -26,7 +26,7 @@ Leaf Router replaces the enum and the match with folders and generated
 code — but your screens, widgets, and application state carry over
 unchanged. This guide walks through the migration.
 
-## Step 1: Turn cases into folders
+## Step 1: turn cases into folders
 
 Each enum case becomes a folder under `src/routes/` with a `page.rs`
 holding the code that used to sit behind that match arm:
@@ -45,7 +45,7 @@ The rendering function inside `draw_user` moves into
 `users/[id]/page.rs` as its `page` function, reading the id from its
 typed `params` argument instead of from the match arm.
 
-## Step 2: Swap navigation assignments for intents
+## Step 2: swap navigation assignments for intents
 
 Where you used to assign the enum, queue an intent instead:
 
@@ -65,7 +65,7 @@ ui.add(leaf_router_cpui::Link::new(
 ));
 ```
 
-## Step 3: Move shared chrome into layouts
+## Step 3: move shared chrome into layouts
 
 A `match` that always drew the same header or sidebar around each arm
 becomes a root `layout.rs`: the chrome stays, and the former match
@@ -73,7 +73,7 @@ renders through the `children` callback. Layouts keep their own state
 across page changes — something a hand-written match had to fake with
 fields on the app struct.
 
-## Step 4: Replace the hand-written enum
+## Step 4: replace the hand-written enum
 
 Delete your enum and use the generated `Route` (brought in by
 `leaf_router::include_routes!()`; see [Generated code](/reference/generated-code/)).

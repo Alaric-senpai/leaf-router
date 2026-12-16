@@ -31,7 +31,7 @@ twice is a no-op — navigation is idempotent by construction. See
 
 `leaf-router` contains history, locations, search params, and the
 navigation state machine with no third-party code and no CPUI dependency.
-That keeps the dependency tree clean for licence reporting, makes the
+That keeps the dependency tree clean for license reporting, makes the
 core testable without a UI, and confines all CPUI version risk to the thin
 adapter crate. Path parsing is hand-written for the same reason: strict
 UTF-8 percent-decoding, length caps, and predictable normalization matter

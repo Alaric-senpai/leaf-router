@@ -27,7 +27,7 @@ page lists both groups so you know precisely what a version choice costs.
 
 | Capability | On 0.1.3 | Workaround |
 |---|---|---|
-| Back/forward input (`back_pressed` / `forward_pressed`) | No-op — `poll_back_forward` simply never fires | Bind Back/Forward to keys or buttons with CPUI actions/keymaps, e.g. `alt-left` / `alt-right`, calling `nav.back()` / `nav.forward()` |
+| Back/forward input (`back_pressed` / `forward_pressed`) | No-op — `poll_back_forward` never fires | Bind Back/Forward to keys or buttons with CPUI actions/keymaps, e.g. `alt-left` / `alt-right`, calling `nav.back()` / `nav.forward()` |
 | Middle-click (`middle_clicked`) | Middle-clicks are not detected; modified clicks still work via the command modifier | Treat command-click as the new-window gesture (the default `Link::new_window()` behavior already does) |
 | Scroll offsets (`scroll_offset` / `set_scroll_offset`) | Reading returns `0.0` and restoring is a no-op — pages open at the top after Back/Forward | None needed in most apps; on 0.1.4+ scroll restoration works transparently (see [Scroll restoration](/concepts/scroll-restoration/)) |
 

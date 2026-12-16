@@ -135,7 +135,7 @@ Two consequences follow from storing the query in the location:
 
 To navigate to "same screen, different parameters", build a new location
 from the current one (path from `location.path()`, updated query from
-`SearchParams`, hash preserved) and push it, or simply construct the path
+`SearchParams`, hash preserved) and push it, or construct the path
 string as above.
 
 ## See also

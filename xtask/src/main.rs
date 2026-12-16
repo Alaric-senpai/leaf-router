@@ -10,6 +10,7 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("ai-docs-init") => ai_docs_init(),
         Some("docs-check") => docs_check(),
+        Some("docs-lint") => docs_lint(),
         Some("rename") => rename_project(&args[1..]),
         Some("compat") => compat_harness(&args[1..]),
         Some("size") => size_check(&args[1..]),
@@ -18,7 +19,7 @@ fn main() -> ExitCode {
         Some("screenshots") => screenshots(),
         _ => {
             eprintln!(
-                "usage: cargo xtask <ai-docs-init|docs-check|rename|compat|size|release-check|docs-snippets|screenshots>"
+                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|rename|compat|size|release-check|docs-snippets|screenshots>"
             );
             ExitCode::from(2)
         }
@@ -739,6 +740,250 @@ fn dedent(lines: &[String]) -> String {
     } else {
         format!("{}\n", kept.join("\n"))
     }
+}
+
+/// Checks the documentation site sources against the style rules:
+/// US spelling, no filler words, one H1 per page, sentence-case
+/// headings, image alt text, and no leftover TODO markers.
+/// Run with `cargo xtask docs-lint`.
+fn docs_lint() -> ExitCode {
+    let root = workspace_root();
+    let content = root.join("sites/docs/src/content/docs");
+    let mut pages = Vec::new();
+    if let Err(e) = collect_markdown(&content, &mut pages) {
+        eprintln!("docs-lint: {e}");
+        return ExitCode::FAILURE;
+    }
+    pages.sort();
+    let mut problems = 0usize;
+    for page in &pages {
+        let rel = page
+            .strip_prefix(&root)
+            .unwrap_or(page)
+            .display()
+            .to_string();
+        match fs::read_to_string(page) {
+            Ok(text) => problems += lint_page(&rel, &text),
+            Err(e) => {
+                eprintln!("docs-lint: {rel}: {e}");
+                problems += 1;
+            }
+        }
+    }
+    if problems == 0 {
+        println!("docs-lint: PASS ({} pages)", pages.len());
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("docs-lint: FAIL ({problems} problem(s))");
+        ExitCode::FAILURE
+    }
+}
+
+fn collect_markdown(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_markdown(&path, out)?;
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("md" | "mdx")
+        ) {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Words that must not appear in published pages, with the US form to use.
+const SPELLING: &[(&str, &str)] = &[
+    ("licence", "license"),
+    ("behaviour", "behavior"),
+    ("colour", "color"),
+    ("organise", "organize"),
+    ("normalise", "normalize"),
+    ("serialise", "serialize"),
+    ("initialise", "initialize"),
+    ("optimise", "optimize"),
+    ("recognise", "recognize"),
+    ("prioritise", "prioritize"),
+    ("cancelled", "canceled"),
+    ("labelled", "labeled"),
+    ("modelled", "modeled"),
+    ("centre", "center"),
+    ("analyse", "analyze"),
+    ("artefact", "artifact"),
+    ("catalogue", "catalog"),
+    ("programme", "program"),
+    ("favourite", "favorite"),
+];
+
+/// Filler words the style guide bans from prose.
+const FILLER: &[&str] = &["simply", "easily", "obviously", "of course", "blazing fast"];
+
+/// Capitalized words allowed in sentence-case headings (proper nouns,
+/// product names, and identifiers are written in code spans anyway).
+const HEADING_ALLOW: &[&str] = &[
+    "CPUI",
+    "Leaf",
+    "Router",
+    "Starlight",
+    "GitHub",
+    "Rust",
+    "Cargo",
+    "Vercel",
+    "Astro",
+    "Next.js",
+    "API",
+    "APIs",
+    "CLI",
+    "JSON",
+    "MIT",
+    "Offscreen",
+    "SearchParams",
+    "Nav",
+    "Link",
+    "Router",
+    "Route",
+    "RouteError",
+    "Builder",
+    "State",
+    "History",
+    "Location",
+    "ParamMap",
+    "ParamValue",
+    "GuardDecision",
+    "AppState",
+    "TITLE",
+    "WindowRouters",
+    "Pagefind",
+    "Lighthouse",
+    "Mermaid",
+    "macOS",
+    "Windows",
+    "Linux",
+    "iOS",
+    "Android",
+    "WASM",
+    "WebAssembly",
+    "SVG",
+    "PNG",
+    "URL",
+    "HTTP",
+    "HTTPS",
+    "HTML",
+    "CSS",
+    "MDX",
+    "XML",
+    "FAQ",
+    "ADR",
+    "RFC",
+    "PR",
+    "CI",
+    "OS",
+    "GUI",
+    "LSP",
+    "README",
+    "CHANGELOG",
+    "docs.rs",
+    "crates.io",
+    "US",
+    "I",
+    "D",
+];
+
+fn words(line: &str) -> impl Iterator<Item = String> + '_ {
+    line.split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+}
+
+fn lint_page(rel: &str, text: &str) -> usize {
+    let mut problems = 0usize;
+    let mut in_fence = false;
+    let mut in_frontmatter = false;
+    let mut has_title = false;
+    let mut h1_count = 0usize;
+    let report = |line_no: usize, message: &str| {
+        eprintln!("docs-lint: {rel}:{line_no}: {message}");
+    };
+    for (index, line) in text.lines().enumerate() {
+        let line_no = index + 1;
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        if trimmed == "---" && index < 10 {
+            in_frontmatter = !in_frontmatter;
+            continue;
+        }
+        if in_frontmatter {
+            if trimmed.starts_with("title:") {
+                has_title = true;
+            }
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            let level = trimmed.chars().take_while(|c| *c == '#').count();
+            let heading = trimmed[level..].trim();
+            if level == 1 {
+                h1_count += 1;
+            } else if level >= 2 {
+                for word in heading
+                    .split_whitespace()
+                    .skip(1)
+                    .filter(|w| !w.starts_with('`'))
+                {
+                    let clean: String = word
+                        .trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '-')
+                        .to_string();
+                    let mut chars = clean.chars();
+                    let first_upper = chars.next().is_some_and(char::is_uppercase);
+                    if first_upper && !HEADING_ALLOW.contains(&clean.as_str()) {
+                        report(line_no, &format!("heading not sentence case: `{heading}`"));
+                        problems += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        for word in words(line) {
+            if let Some((_, us)) = SPELLING.iter().find(|(uk, _)| *uk == word) {
+                report(line_no, &format!("US spelling: use `{us}`, not `{word}`"));
+                problems += 1;
+            }
+        }
+        let lower = line.to_lowercase();
+        for filler in FILLER {
+            if lower.contains(filler) {
+                report(line_no, &format!("filler word: `{filler}`"));
+                problems += 1;
+            }
+        }
+        if lower.contains("todo") || lower.contains("fixme") || lower.contains("tbd") {
+            report(line_no, "leftover TODO/FIXME/TBD marker");
+            problems += 1;
+        }
+        if line.contains("![](") || line.contains("<img") && !line.contains("alt=") {
+            report(line_no, "image without alt text");
+            problems += 1;
+        }
+    }
+    // Starlight renders the frontmatter title as the page H1, so pages with
+    // a title must not repeat it in the body.
+    let expected = usize::from(!has_title);
+    if h1_count != expected {
+        report(
+            1,
+            &format!("expected {expected} H1 heading(s) in the body, found {h1_count}"),
+        );
+        problems += 1;
+    }
+    problems
 }
 
 fn is_ignored(root: &Path, path: &str) -> bool {
