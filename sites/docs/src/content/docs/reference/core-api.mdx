@@ -10,6 +10,10 @@ import locationParts from '../../snippets/location-parts.rs?raw';
 import searchParamsRead from '../../snippets/search-params-read.rs?raw';
 import searchParamsUpdate from '../../snippets/search-params-update.rs?raw';
 import paramMap from '../../snippets/param-map.rs?raw';
+import historyPersist from '../../snippets/history-persist.rs?raw';
+import navQueue from '../../snippets/nav-queue.rs?raw';
+import routerApply from '../../snippets/router-apply.rs?raw';
+import routerState from '../../snippets/router-state.rs?raw';
 
 The `leaf-router` crate is framework-independent: it has **no dependencies**
 and never mentions CPUI. It owns the parsed URL (`Location`), query
@@ -344,8 +348,11 @@ when the route owns parameter strings.
 
 ## History
 
-Entries plus a cursor, with a capacity. Scroll offsets are stored in
-parallel (see [Scroll restoration](/concepts/scroll-restoration/)).
+{/* item: leaf_router::History */}
+
+Entries plus a cursor, with a capacity, and a parallel per-entry scroll
+offset (see [Scroll restoration](/concepts/scroll-restoration/)). The
+router owns one; reach it with `Router::history()` / `history_mut()`.
 
 | Method | Notes |
 |---|---|
@@ -362,15 +369,55 @@ parallel (see [Scroll restoration](/concepts/scroll-restoration/)).
 | `to_paths()` | `Vec<String>` of full URL strings (`?`/`#` included) |
 | `from_paths(paths, capacity)` | rebuilds; offsets start at `0.0` |
 
-Capacity is at least 1. `to_paths`/`from_paths` are the persistence pair —
-store the strings wherever the app stores data.
+### `History::push`
+
+{/* item: leaf_router::History::push */}
+
+`pub fn push(&mut self, location: Location)`
+
+Appends `location` after the cursor, **discarding every forward entry**
+(like a browser after navigating from a Back position), then drops the
+oldest entries while the length exceeds the capacity. Capacity is at
+least 1.
+
+**Allocation** one entry per push; dropping the oldest reuses nothing.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `History::back` and `History::forward`
+
+{/* item: leaf_router::History::back */}
+
+`pub fn back(&mut self) -> bool` and `pub fn forward(&mut self) -> bool`
+move the cursor one entry and return whether it moved; at either end they
+return `false` and change nothing.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### Persistence: `History::to_paths` and `History::from_paths`
+
+{/* item: leaf_router::History::from_paths */}
+
+`to_paths(&self) -> Vec<String>` returns every entry as a full URL string
+(search and hash included), in order. `from_paths(paths: Vec<String>,
+capacity: usize) -> Result<History, RouteError>` rebuilds from them, with
+the cursor at the last entry and every scroll offset at `0.0`. Store the
+strings wherever your app stores data.
+
+```rust title="examples/api-tour/src/main.rs"
+<Code code={historyPersist} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
 
 ## Nav
 
+{/* item: leaf_router::Nav */}
+
 The navigation intent queue. Every queueing method takes `&self` (the
-pending intent is interior-mutable), so one `Rc<Nav>` can be shared
-through a whole frame. **Last intent wins**; applying drains the queue, so
-double application is a no-op.
+pending intent is interior-mutable), so one `Rc<Nav>` is shared through a
+whole frame, including through hooks and `Link`. **Last intent wins**;
+applying drains the queue, so double application is a no-op (CPUI may build
+a frame twice).
 
 | Method | Queues |
 |---|---|
@@ -386,25 +433,56 @@ double application is a no-op.
 | `redirect(location)` | guard-style redirect without a guard result |
 | `not_found()` | render the not-found route |
 | `open_new_window(location)` / `open_new_window_path(path)` | open in a new window (adapter consumes) |
-| `take_new_window_location()` | `Option<Location>` — takes the intent only if it is an open-new-window; restores anything else |
+| `take_new_window_location()` | `Option<Location>`: takes the intent only if it is an open-new-window; restores anything else |
 | `has_pending()` | whether an intent is queued |
 | `clear()` | drop the pending intent |
 
-Path-string methods return `Result<_, RouteError>` and queue nothing on
-error. Full semantics: [Navigation](/concepts/navigation/).
+### `Nav::push_path`
+
+{/* item: leaf_router::Nav::push_path */}
+
+`pub fn push_path(&self, path: &str) -> Result<(), RouteError>`
+
+Parses `path` immediately and queues a push. Untrusted input is fine: it
+never panics, and on `Err` nothing is queued.
+
+**Errors** `RouteError::PathTooLong` (over 2048 bytes), `TooManySegments`
+(over 128), `SearchTooLong` (over 8192 query bytes), `InvalidSegment` (`.`,
+`..`, or a forbidden byte), `InvalidEncoding` (bad percent escape).
+
+**Behavior** An earlier queued intent is replaced; pushing the current
+location is ignored when the router applies the queue.
+
+```rust title="examples/api-tour/src/main.rs"
+<Code code={navQueue} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+Every path-string method returns `Result<_, RouteError>` and queues
+nothing on error. Full semantics: [Navigation](/concepts/navigation/).
 
 ## GuardDecision
 
+{/* item: leaf_router::GuardDecision */}
+
 ```rust
 pub enum GuardDecision {
-    Allow,
-    Redirect(Location),
+    Allow,               // commit the navigation as requested
+    Redirect(Location),  // substitute the destination; the guard runs again
 }
 ```
 
-Returned by guards; see [Guards and redirects](/concepts/guards-and-redirects/).
+Returned by guards (`router.apply(&nav, |to| guard(state, to))`) and
+consumed by [`Router::apply`](#routerapply). Redirects are followed for at
+most `MAX_GUARD_REDIRECTS` (8) hops; a loop resolves to the not-found
+route. See [Guards and redirects](/concepts/guards-and-redirects/).
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
 
 ## Router\<R\>
+
+{/* item: leaf_router::Router */}
 
 Owns the `History`, the current `R: Route`, the generation counter, and
 the `StateStore`.
@@ -426,6 +504,58 @@ the `StateStore`.
 | `apply(&nav, guard)` | apply with guard closure `FnMut(&Location) -> GuardDecision` |
 | `apply_without_guard(&nav)` | apply, always allowing |
 
+### `Router::apply`
+
+{/* item: leaf_router::Router::apply */}
+
+`pub fn apply(&mut self, nav: &Nav, guard: impl FnMut(&Location) -> GuardDecision) -> bool`
+
+Takes the queued intent, runs the guard on the target, updates history,
+re-parses the route, and bumps the generation. Returns whether anything
+changed.
+
+**Behavior**
+- No intent queued: returns `false` and does nothing.
+- Pushing the current URL is ignored (queue drained, generation unchanged).
+- `back`/`forward` at either end of history do nothing.
+- `refresh` re-renders the current location without consulting the guard.
+- Guard redirects follow at most 8 hops, then resolve to not-found.
+- Applying twice is safe: the second call finds an empty queue.
+
+```rust title="examples/hello/src/main.rs"
+<Code code={routerApply} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Router::from_path`
+
+{/* item: leaf_router::Router::from_path */}
+
+`pub fn from_path(path: &str) -> Result<Router<R>, RouteError>`
+
+Starts at a path string, for command-line arguments and deep links. Treat
+the string as untrusted: it is parsed with the same limits as
+`Location::parse`, and an unknown but valid path starts on the not-found
+route rather than failing.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### Scoped state
+
+{/* item: leaf_router::Router::route_state */}
+
+`route_state(init)` returns `State<T>` keyed by the current pathname
+(discarded when the route or its parameters change, or on refresh);
+`layout_state(scope, init)` is keyed by a named scope that persists until
+`retain_layout_scopes` drops it.
+
+```rust title="examples/api-tour/src/main.rs"
+<Code code={routerState} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
 ## `State<T>` and `StateStore`
 
 `State<T>` (`T: Clone + 'static`) is the handle from
@@ -439,14 +569,24 @@ the `StateStore`.
 | `inner()` | `&Rc<RefCell<T>>` |
 
 `StateStore` backs both scopes: `new()`, `get_or_route(key, init)`, and
-`get_or_layout(scope, init)`. You rarely touch it directly —
+`get_or_layout(scope, init)`. You rarely touch it directly, since
 `Router::state_store()` hands it to components that prefer explicit
 passing over hooks. Lifetimes: [State](/concepts/state/).
 
 ## RouteError
 
-The single typed error for URL parsing:
-`InvalidSegment(String)`, `InvalidEncoding(String)`, `PathTooLong`,
-`TooManySegments`, `SearchTooLong`. It implements `Display` and
-`std::error::Error` and is `#[non_exhaustive]`. Messages and triggers:
+{/* item: leaf_router::RouteError */}
+
+The single typed error for URL parsing. It implements `Display` and
+`std::error::Error` and is `#[non_exhaustive]`:
+
+| Variant | When |
+|---|---|
+| `InvalidSegment(String)` | a segment is `.`/`..` or contains a forbidden byte |
+| `InvalidEncoding(String)` | a percent escape is malformed or decodes to `/` or invalid UTF-8 |
+| `PathTooLong` | the encoded path exceeds `MAX_PATH_BYTES` (2048) |
+| `TooManySegments` | more than `MAX_SEGMENTS` (128) segments |
+| `SearchTooLong` | the query string exceeds `MAX_SEARCH_BYTES` (8192) |
+
+Exact messages and triggers:
 [Errors and diagnostics](/reference/errors-and-diagnostics/).
