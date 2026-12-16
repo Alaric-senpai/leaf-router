@@ -1,6 +1,6 @@
 ---
 title: Packaging and release notes
-description: "Ship the single executable — release profile, cargo-packager, mobile library structure, and licence notices."
+description: "Ship the single executable — release profile, cargo-packager, mobile library structure, and license notices."
 ---
 
 Leaf Router is designed so packaging needs no special handling:
@@ -12,7 +12,7 @@ Leaf Router is designed so packaging needs no special handling:
   makes no build-time network requests; CI and offline builds work the
   same as online ones.
 - **No extra dependencies in the core.** `leaf-router` depends on
-  nothing, which keeps licence-notice generation (for example with
+  nothing, which keeps license-notice generation (for example with
   `cargo-about`) simple: list the four Leaf Router crates under MIT
   alongside your other dependencies.
 

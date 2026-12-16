@@ -34,7 +34,7 @@ The second rule shapes the router directly:
   the URL you're already on is ignored. Applying the same intent twice
   is a no-op the second time.
 - **Hooks are pure reads.** Anything you read during a discarded first
-  pass is simply read again. Initializers passed to the state hooks run
+  pass is read again. Initializers passed to the state hooks run
   once per mount, but your `ui` code as a whole must tolerate running
   twice — never count, accumulate, or mutate app state in `ui` except in
   direct response to an interaction result.
@@ -50,7 +50,7 @@ The router's side of that bargain:
   unchanged, so reading hooks on every frame doesn't re-parse parameters
   or search strings.
 - No repaint is requested to "check again later" — if nothing changed,
-  CPUI simply doesn't build a frame.
+  CPUI does not build a frame.
 
 Your pages keep the bargain by avoiding allocation in `ui` on stable
 frames (the usual immediate-mode discipline).

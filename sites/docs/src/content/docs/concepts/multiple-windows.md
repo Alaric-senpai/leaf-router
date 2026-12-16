@@ -96,7 +96,7 @@ see each other's changes.
 ## Single-window platforms
 
 iOS and Android support a single window: CPUI ignores open-window
-requests there. The pending route simply never takes effect and the
+requests there. The pending route never takes effect and the
 current window keeps working normally. Treat new-window behavior as an
 enhancement, never as the only way to reach a route — every screen must
 also be reachable by ordinary navigation.

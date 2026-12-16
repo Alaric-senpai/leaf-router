@@ -8,7 +8,7 @@ router state **while it renders**: the current path, the route's parameters,
 the query string, whether Back is possible, and more. You call them like
 ordinary functions — there is no registration, subscription, or re-render
 machinery, because in an immediate-mode UI the whole interface is rebuilt
-every frame anyway. Hooks simply read the snapshot of the current frame.
+every frame anyway. Hooks read the snapshot of the current frame.
 
 Two rules govern every hook:
 
@@ -152,7 +152,7 @@ first use, and must be cheap and free of side effects.
   handle clone small owned values, so grabbing one snapshot per component
   per frame is the intended pattern.
 - **Hooks do not make the UI reactive.** There is nothing to subscribe to —
-  the next frame simply reads fresh values. If a value must change without
+  the next frame reads fresh values. If a value must change without
   a frame, CPUI's `request_repaint` is the tool; the router never requests
   repaints itself.
 - **No scope, no values — by design.** A component rendered outside

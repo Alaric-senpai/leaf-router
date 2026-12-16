@@ -1398,6 +1398,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "leaf-example-api-tour"
+version = "0.1.0"
+dependencies = [
+ "leaf-router",
+]
+
+[[package]]
 name = "leaf-example-hello"
 version = "0.1.0"
 dependencies = [

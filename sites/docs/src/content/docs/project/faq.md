@@ -58,7 +58,7 @@ files. A leading `[` typo makes a dynamic segment static, and vice versa.
 That is a route conflict — two files resolving to the same URL (for
 example through different route groups), differing only in parameter
 names, or in letter case. The message names both files. See the conflict
-catalogue in [Errors and diagnostics](/reference/errors-and-diagnostics/).
+catalog in [Errors and diagnostics](/reference/errors-and-diagnostics/).
 
 **A guard redirects forever / lands on not-found.**
 Guards are consulted again for every redirect target, up to eight hops;

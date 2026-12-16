@@ -3,6 +3,11 @@ title: Core API
 description: "Exhaustive reference for the leaf-router crate — every public type, trait, method, and constant."
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import locationParse from '../../snippets/location-parse.rs?raw';
+import locationNormalize from '../../snippets/location-normalize.rs?raw';
+import locationParts from '../../snippets/location-parts.rs?raw';
+
 The `leaf-router` crate is framework-independent: it has **no dependencies**
 and never mentions CPUI. It owns the parsed URL (`Location`), query
 parameters (`SearchParams`), untyped parameter maps, history, the
@@ -31,25 +36,165 @@ crate root via `#[macro_export]`.
 
 ## Location
 
+{/* item: leaf_router::Location */}
+
 A parsed URL: decoded normalized `path`, raw `search` string (no leading
 `?`), optional `hash` fragment (no `#`), and lazily parsed search params.
+Equality compares path, search, and hash, so `/a?x=1` and `/a?x=2` are
+different locations while the order of query pairs is significant.
 
-| Item | Signature / notes |
+### `Location::parse`
+
+{/* item: leaf_router::Location::parse */}
+
+`pub fn parse(input: &str) -> Result<Location, RouteError>`
+
+Parses one URL string. Splits the fragment at the first `#`, then the query
+at the first `?`, then normalizes the path: a leading slash is added, empty
+segments collapse, a trailing slash is stripped (except for the root), and
+each segment is strictly percent-decoded as UTF-8.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `input` | `&str` | Anything, including untrusted user input. |
+
+**Returns** The parsed location. `Location::parse("")` is the root, `"/"`.
+
+**Errors**
+
+| Variant | When |
 |---|---|
-| `parse` | `parse(input: &str) -> Result<Location, RouteError>` — splits `#` then `?`, normalizes, strictly percent-decodes |
-| `from_parts` | `from_parts(path, search, hash) -> Result<Location, RouteError>` — builds from components |
-| `path` | `path() -> &str` |
-| `search` | `search() -> &str` |
-| `hash` | `hash() -> Option<&str>` |
-| `search_params` | `search_params() -> &SearchParams` — parsed on first call, cached |
-| `segments` | `segments() -> Vec<&str>` — path split into segments |
-| `to_url_string` | `to_url_string() -> String` — re-encoded `path?search#hash` |
-| `Default` | the root location `"/"` |
+| `RouteError::PathTooLong` | the path exceeds `MAX_PATH_BYTES` (2048) |
+| `RouteError::TooManySegments` | more than `MAX_SEGMENTS` (128) segments |
+| `RouteError::SearchTooLong` | the query exceeds `MAX_SEARCH_BYTES` (8192) |
+| `RouteError::InvalidEncoding` | malformed percent escape or invalid UTF-8 |
+| `RouteError::InvalidSegment` | a decoded segment is `.` or `..`, or contains `/`, `\\`, or a control character |
 
-Equality compares path, search, and hash — two locations are equal only if
-all three match. Parsing never panics; see
+**Panics** Never.
+
+**Behavior**
+- Allocation: allocates the decoded path (once per call; not per frame).
+- Matching is case-sensitive.
+
+**Example**
+
+<Code code={locationParse} lang="rust" title="examples/api-tour/src/main.rs" />
+
+**Edge cases** `a//b/` becomes `/a/b`; `%2F` stays inside its segment (it is
+rejected, never split); dot segments are rejected before they can escape a
+prefix.
+
+<Code code={locationNormalize} lang="rust" title="examples/api-tour/src/main.rs" />
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+**See also** [`Location::from_parts`](#locationfrom_parts), [`Location::to_url_string`](#locationto_url_string), [File-based routing](/concepts/file-based-routing/)
+
+### `Location::from_parts`
+
+{/* item: leaf_router::Location::from_parts */}
+
+`pub fn from_parts(path: String, search: String, hash: Option<String>) -> Result<Location, RouteError>`
+
+Builds a location from its components. `search` is the query without a
+leading `?` (empty for none); the same normalization and validation as
+`parse` apply to the path.
+
+**Returns** The location, or the same errors as [`Location::parse`](#locationparse).
+
+**Panics** Never.
+
+**Example**
+
+<Code code={locationParts} lang="rust" title="examples/api-tour/src/main.rs" />
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::path`
+
+{/* item: leaf_router::Location::path */}
+
+`pub fn path(&self) -> &str`
+
+The decoded, normalized path, always starting with `/`. No allocation.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::search`
+
+{/* item: leaf_router::Location::search */}
+
+`pub fn search(&self) -> &str`
+
+The raw query string without the leading `?`; empty when absent. No
+allocation, no decoding (use [`Location::search_params`](#locationsearch_params)
+for parsed pairs).
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::hash`
+
+{/* item: leaf_router::Location::hash */}
+
+`pub fn hash(&self) -> Option<&str>`
+
+The fragment without `#`, if one was present. Kept for round-tripping; the
+router does not use it for matching.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::search_params`
+
+{/* item: leaf_router::Location::search_params */}
+
+`pub fn search_params(&self) -> &SearchParams`
+
+The query parsed into [`SearchParams`](#searchparams). Parsed on the first
+call and cached inside the location, so later calls on the same location are
+free.
+
+**Panics** Never; query parsing is infallible.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::segments`
+
+{/* item: leaf_router::Location::segments */}
+
+`pub fn segments(&self) -> Vec<&str>`
+
+The path split on `/` (the root is empty). Allocates a `Vec` of borrowed
+slices; call it once per frame at most.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Location::to_url_string`
+
+{/* item: leaf_router::Location::to_url_string */}
+
+`pub fn to_url_string(&self) -> String`
+
+Re-assembles `path?search#hash`, percent-encoding path segments and query
+bytes that are not safe in a URL. `parse` of the result returns an equal
+location.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `Default` for `Location`
+
+{/* item: leaf_router::Location::default */}
+
+`Location::default()` is the root location `/` (empty path segments, no
+query, no hash).
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+Parsing never panics; see
 [Errors and diagnostics](/reference/errors-and-diagnostics/) for the exact
 failure modes.
+
 
 ## SearchParams
 
@@ -201,7 +346,7 @@ the `StateStore`.
 | `apply(&nav, guard)` | apply with guard closure `FnMut(&Location) -> GuardDecision` |
 | `apply_without_guard(&nav)` | apply, always allowing |
 
-## State\<T\> and StateStore
+## `State<T>` and `StateStore`
 
 `State<T>` (`T: Clone + 'static`) is the handle from
 `route_state`/`layout_state` and the state hooks:

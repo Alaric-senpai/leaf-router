@@ -8,7 +8,7 @@ export const siteConfig = {
     build: "leaf-router-build",
     cli: "cargo-leaf",
   },
-  licence: "MIT",
+  license: "MIT",
   unofficialNotice:
     "Unofficial project. Not affiliated with or endorsed by the CPUI project. CPUI is a trademark of its respective owners; descriptive use only.",
 } as const;

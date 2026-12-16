@@ -102,4 +102,4 @@ Both are described in the [CLI reference](/reference/cli/).
 - [Capability fallbacks](/compatibility/capability-fallbacks/) — what
   degrades gracefully on older CPUI versions.
 - [Packaging](/guides/packaging/) — single-executable builds, mobile
-  library crates, and licence notices.
+  library crates, and license notices.

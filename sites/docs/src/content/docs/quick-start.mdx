@@ -17,7 +17,7 @@ typed links. No prior Leaf Router knowledge assumed.
 - Basic familiarity with CPUI: an `App` whose `ui` function draws widgets.
   If CPUI is new to you, [cpui.io](https://cpui.io) has a quick start.
 
-## Step 1: Create the project
+## Step 1: create the project
 
 The fastest way is the scaffolding command:
 
@@ -38,7 +38,7 @@ cargo new my-app
 cd my-app
 ```
 
-## Step 2: Add the dependencies
+## Step 2: add the dependencies
 
 In `Cargo.toml`:
 
@@ -73,7 +73,7 @@ The release profile is the one CPUI recommends; it also means no
 `catch_unwind`, which is why the router never relies on panic-based error
 boundaries.
 
-## Step 3: Create the routes
+## Step 3: create the routes
 
 Everything routable lives under `src/routes/`. Start with this tree:
 
@@ -183,7 +183,7 @@ pub fn not_found(
 }
 ```
 
-## Step 4: Generate the route table
+## Step 4: generate the route table
 
 Create `build.rs` in the app root. It scans the routes directory and writes
 the generated `Route` enum, its `parse`/`path` implementations, and the
@@ -203,7 +203,7 @@ fn main() {
 pages would claim the same URL, or a folder name is malformed, the build
 fails here with a message naming both files — before your app ever runs.
 
-## Step 5: Wire up `main.rs`
+## Step 5: wire up `main.rs`
 
 Your app owns three things: its state, the router, and a navigation queue.
 The following is the frame wiring from the hello example:
@@ -224,7 +224,7 @@ What happens each frame, in order:
 `Router::from_path("/")` starts the app at the home page. To start
 elsewhere (command-line arguments, a deep link), pass any path string.
 
-## Step 6: Run it
+## Step 6: run it
 
 ```bash
 cargo run
@@ -233,7 +233,7 @@ cargo run
 You should see the home page inside the "My App" layout. There is nowhere
 to click yet — that is the next step.
 
-## Step 7: Add a dynamic page and a link
+## Step 7: add a dynamic page and a link
 
 Create `src/routes/users/[id]/page.rs`. The brackets make `id` a dynamic
 segment: one page serves every `/users/<anything>` URL, and the generated

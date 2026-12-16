@@ -10,6 +10,8 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("ai-docs-init") => ai_docs_init(),
         Some("docs-check") => docs_check(),
+        Some("docs-lint") => docs_lint(),
+        Some("docs-api") => docs_api(&args[1..]),
         Some("rename") => rename_project(&args[1..]),
         Some("compat") => compat_harness(&args[1..]),
         Some("size") => size_check(&args[1..]),
@@ -18,7 +20,7 @@ fn main() -> ExitCode {
         Some("screenshots") => screenshots(),
         _ => {
             eprintln!(
-                "usage: cargo xtask <ai-docs-init|docs-check|rename|compat|size|release-check|docs-snippets|screenshots>"
+                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|docs-api|rename|compat|size|release-check|docs-snippets|screenshots>"
             );
             ExitCode::from(2)
         }
@@ -94,7 +96,8 @@ fn docs_check() -> ExitCode {
     }
     // No tracked file may reference the untracked notebook. The notebook
     // machinery itself (AGENTS.md, the instruction contract; xtask, which
-    // creates and checks the notebook) is exempt by definition.
+    // creates and checks the notebook; the documentation guidelines that
+    // describe how to use it) is exempt by definition.
     let tracked = Command::new("git")
         .args(["ls-files"])
         .current_dir(&root)
@@ -103,7 +106,10 @@ fn docs_check() -> ExitCode {
         if out.status.success() {
             let files = String::from_utf8_lossy(&out.stdout);
             for file in files.lines() {
-                if file == "AGENTS.md" || file.starts_with("xtask/") {
+                if file == "AGENTS.md"
+                    || file == "sites/docs/GUIDELINES.md"
+                    || file.starts_with("xtask/")
+                {
                     continue;
                 }
                 let path = root.join(file);
@@ -739,6 +745,388 @@ fn dedent(lines: &[String]) -> String {
     } else {
         format!("{}\n", kept.join("\n"))
     }
+}
+
+/// Checks the documentation site sources against the style rules:
+/// US spelling, no filler words, one H1 per page, sentence-case
+/// headings, image alt text, and no leftover TODO markers.
+/// Run with `cargo xtask docs-lint`.
+fn docs_lint() -> ExitCode {
+    let root = workspace_root();
+    let content = root.join("sites/docs/src/content/docs");
+    let mut pages = Vec::new();
+    if let Err(e) = collect_markdown(&content, &mut pages) {
+        eprintln!("docs-lint: {e}");
+        return ExitCode::FAILURE;
+    }
+    pages.sort();
+    let mut problems = 0usize;
+    for page in &pages {
+        let rel = page
+            .strip_prefix(&root)
+            .unwrap_or(page)
+            .display()
+            .to_string();
+        match fs::read_to_string(page) {
+            Ok(text) => problems += lint_page(&rel, &text),
+            Err(e) => {
+                eprintln!("docs-lint: {rel}: {e}");
+                problems += 1;
+            }
+        }
+    }
+    if problems == 0 {
+        println!("docs-lint: PASS ({} pages)", pages.len());
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("docs-lint: FAIL ({problems} problem(s))");
+        ExitCode::FAILURE
+    }
+}
+
+fn collect_markdown(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_markdown(&path, out)?;
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("md" | "mdx")
+        ) {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Words that must not appear in published pages, with the US form to use.
+const SPELLING: &[(&str, &str)] = &[
+    ("licence", "license"),
+    ("behaviour", "behavior"),
+    ("colour", "color"),
+    ("organise", "organize"),
+    ("normalise", "normalize"),
+    ("serialise", "serialize"),
+    ("initialise", "initialize"),
+    ("optimise", "optimize"),
+    ("recognise", "recognize"),
+    ("prioritise", "prioritize"),
+    ("cancelled", "canceled"),
+    ("labelled", "labeled"),
+    ("modelled", "modeled"),
+    ("centre", "center"),
+    ("analyse", "analyze"),
+    ("artefact", "artifact"),
+    ("catalogue", "catalog"),
+    ("programme", "program"),
+    ("favourite", "favorite"),
+];
+
+/// Filler words the style guide bans from prose.
+const FILLER: &[&str] = &["simply", "easily", "obviously", "of course", "blazing fast"];
+
+/// Capitalized words allowed in sentence-case headings (proper nouns,
+/// product names, and identifiers are written in code spans anyway).
+const HEADING_ALLOW: &[&str] = &[
+    "CPUI",
+    "Leaf",
+    "Router",
+    "Starlight",
+    "GitHub",
+    "Rust",
+    "Cargo",
+    "Vercel",
+    "Astro",
+    "Next.js",
+    "API",
+    "APIs",
+    "CLI",
+    "JSON",
+    "MIT",
+    "Offscreen",
+    "SearchParams",
+    "Nav",
+    "Link",
+    "Router",
+    "Route",
+    "RouteError",
+    "Builder",
+    "State",
+    "History",
+    "Location",
+    "ParamMap",
+    "ParamValue",
+    "GuardDecision",
+    "AppState",
+    "TITLE",
+    "WindowRouters",
+    "Pagefind",
+    "Lighthouse",
+    "Mermaid",
+    "macOS",
+    "Windows",
+    "Linux",
+    "iOS",
+    "Android",
+    "WASM",
+    "WebAssembly",
+    "SVG",
+    "PNG",
+    "URL",
+    "HTTP",
+    "HTTPS",
+    "HTML",
+    "CSS",
+    "MDX",
+    "XML",
+    "FAQ",
+    "ADR",
+    "RFC",
+    "PR",
+    "CI",
+    "OS",
+    "GUI",
+    "LSP",
+    "README",
+    "CHANGELOG",
+    "docs.rs",
+    "crates.io",
+    "US",
+    "I",
+    "D",
+];
+
+fn words(line: &str) -> impl Iterator<Item = String> + '_ {
+    line.split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+}
+
+fn lint_page(rel: &str, text: &str) -> usize {
+    let mut problems = 0usize;
+    let mut in_fence = false;
+    let mut in_frontmatter = false;
+    let mut has_title = false;
+    let mut h1_count = 0usize;
+    let report = |line_no: usize, message: &str| {
+        eprintln!("docs-lint: {rel}:{line_no}: {message}");
+    };
+    for (index, line) in text.lines().enumerate() {
+        let line_no = index + 1;
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        if trimmed == "---" && index < 10 {
+            in_frontmatter = !in_frontmatter;
+            continue;
+        }
+        if in_frontmatter {
+            if trimmed.starts_with("title:") {
+                has_title = true;
+            }
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            let level = trimmed.chars().take_while(|c| *c == '#').count();
+            let heading = trimmed[level..].trim();
+            if level == 1 {
+                h1_count += 1;
+            } else if level >= 2 {
+                for word in heading
+                    .split_whitespace()
+                    .skip(1)
+                    .filter(|w| !w.starts_with('`'))
+                {
+                    let clean: String = word
+                        .trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '-')
+                        .to_string();
+                    let mut chars = clean.chars();
+                    let first_upper = chars.next().is_some_and(char::is_uppercase);
+                    // Single letters (glossary ranges like "M to R") are not words.
+                    if clean.chars().count() == 1 {
+                        continue;
+                    }
+                    if first_upper && !HEADING_ALLOW.contains(&clean.as_str()) {
+                        report(line_no, &format!("heading not sentence case: `{heading}`"));
+                        problems += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        for word in words(line) {
+            if let Some((_, us)) = SPELLING.iter().find(|(uk, _)| *uk == word) {
+                report(line_no, &format!("US spelling: use `{us}`, not `{word}`"));
+                problems += 1;
+            }
+        }
+        let lower = line.to_lowercase();
+        for filler in FILLER {
+            if lower.contains(filler) {
+                report(line_no, &format!("filler word: `{filler}`"));
+                problems += 1;
+            }
+        }
+        if lower.contains("todo") || lower.contains("fixme") || lower.contains("tbd") {
+            report(line_no, "leftover TODO/FIXME/TBD marker");
+            problems += 1;
+        }
+        if line.contains("![](") || line.contains("<img") && !line.contains("alt=") {
+            report(line_no, "image without alt text");
+            problems += 1;
+        }
+    }
+    // Starlight renders the frontmatter title as the page H1, so pages with
+    // a title must not repeat it in the body.
+    let expected = usize::from(!has_title);
+    if h1_count != expected {
+        report(
+            1,
+            &format!("expected {expected} H1 heading(s) in the body, found {h1_count}"),
+        );
+        problems += 1;
+    }
+    problems
+}
+
+/// Reports which public items are missing from the reference pages.
+///
+/// A pragmatic baseline: it scans `pub` items in the four crates and
+/// checks each name appears somewhere under `sites/docs/.../reference/`.
+/// Without `--check` it is report-only; `--check` fails while items are
+/// missing (wire it into CI once the reference is complete).
+fn docs_api(args: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let check = args.iter().any(|a| a == "--check");
+    let mut items: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    let crates_dir = root.join("crates");
+    let mut crate_names: Vec<String> = match fs::read_dir(&crates_dir) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.join("Cargo.toml").is_file())
+            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
+            .collect(),
+        Err(e) => {
+            eprintln!("docs-api: read {}: {e}", crates_dir.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    crate_names.sort();
+    for krate in &crate_names {
+        let mut names = std::collections::BTreeSet::new();
+        let src = crates_dir.join(krate).join("src");
+        if let Err(e) = collect_public_items(&src, &mut names) {
+            eprintln!("docs-api: {krate}: {e}");
+            return ExitCode::FAILURE;
+        }
+        items.insert(krate.clone(), names);
+    }
+    let reference_dir = root.join("sites/docs/src/content/docs/reference");
+    let mut reference = String::new();
+    if let Ok(entries) = fs::read_dir(&reference_dir) {
+        let mut files: Vec<_> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("md"))
+            .collect();
+        files.sort();
+        for file in files {
+            if let Ok(text) = fs::read_to_string(&file) {
+                reference.push_str(&text);
+                reference.push('\n');
+            }
+        }
+    }
+    let mut missing_total = 0usize;
+    for (krate, names) in &items {
+        let missing: Vec<&String> = names
+            .iter()
+            .filter(|name| !contains_word(&reference, name))
+            .collect();
+        println!(
+            "{krate}: {} public item(s), {} missing from the reference",
+            names.len(),
+            missing.len()
+        );
+        for name in &missing {
+            println!("  - {name}");
+        }
+        missing_total += missing.len();
+    }
+    println!("docs-api: baseline missing-items count = {missing_total}");
+    if check && missing_total > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn collect_public_items(
+    dir: &Path,
+    out: &mut std::collections::BTreeSet<String>,
+) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_public_items(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+            let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            for line in text.lines() {
+                let line = line.trim_start();
+                let Some(rest) = line.strip_prefix("pub ") else {
+                    continue;
+                };
+                if rest.starts_with('(') || rest.starts_with("use ") {
+                    continue;
+                }
+                for kind in [
+                    "fn ", "struct ", "enum ", "trait ", "const ", "type ", "mod ",
+                ] {
+                    if let Some(after) = rest.strip_prefix(kind) {
+                        let name: String = after
+                            .chars()
+                            .take_while(|c| c.is_alphanumeric() || *c == '_')
+                            .collect();
+                        if !name.is_empty() {
+                            out.insert(name);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn contains_word(haystack: &str, needle: &str) -> bool {
+    let mut start = 0;
+    while let Some(pos) = haystack[start..].find(needle) {
+        let begin = start + pos;
+        let end = begin + needle.len();
+        let before_ok = haystack[..begin]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        let after_ok = haystack[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        if before_ok && after_ok {
+            return true;
+        }
+        start = end;
+    }
+    false
 }
 
 fn is_ignored(root: &Path, path: &str) -> bool {

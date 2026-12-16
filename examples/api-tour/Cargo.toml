@@ -1,0 +1,12 @@
+[package]
+name = "leaf-example-api-tour"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Small runnable examples for the Leaf Router API reference."
+
+[dependencies]
+leaf-router.workspace = true

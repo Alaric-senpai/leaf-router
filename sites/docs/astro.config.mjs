@@ -71,6 +71,7 @@ export default defineConfig({
 						{ label: 'CLI', slug: 'reference/cli' },
 						{ label: 'Configuration', slug: 'reference/configuration' },
 						{ label: 'Errors and diagnostics', slug: 'reference/errors-and-diagnostics' },
+						{ label: 'Glossary', slug: 'reference/glossary' },
 					],
 				},
 				{

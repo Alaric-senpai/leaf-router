@@ -6,6 +6,12 @@ entries that break compatibility start with `**Breaking**`.
 
 ## [Unreleased]
 
+### Changed
+
+- Releases are now triggered by pushing a `v<version>` tag for a commit
+  on `main` instead of by merging into `main`, so documentation-only
+  changes merge without starting a release.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
