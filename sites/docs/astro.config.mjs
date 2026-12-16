@@ -68,6 +68,8 @@ export default defineConfig({
 						{ label: 'Generated code', slug: 'reference/generated-code' },
 						{ label: 'Core API', slug: 'reference/core-api' },
 						{ label: 'CPUI adapter', slug: 'reference/cpui-adapter' },
+						{ label: 'Hooks reference', slug: 'reference/hooks-reference' },
+						{ label: 'Link widget', slug: 'reference/link-widget' },
 						{ label: 'Build crate', slug: 'reference/build-crate' },
 						{ label: 'CLI', slug: 'reference/cli' },
 						{ label: 'Configuration', slug: 'reference/configuration' },
