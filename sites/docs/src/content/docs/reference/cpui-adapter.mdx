@@ -1,121 +1,465 @@
 ---
 title: CPUI adapter
-description: "Exhaustive reference for the leaf-router-cpui crate — hooks, Link, window routers, and compat helpers."
+description: "Exhaustive reference for the leaf-router-cpui crate: scope, hooks, Link, window routers, and the compat helpers."
 ---
 
-The `leaf-router-cpui` crate connects the core router to CPUI and the
-CPUI version line `>=0.1.3` with no upper bound (see
-[Compatibility](/compatibility/version-matrix/)). Two design rules shape
-its API:
+import { Code } from '@astrojs/starlight/components';
+import appWiring from '../../snippets/app-wiring.rs?raw';
+import homePage from '../../snippets/home-page.rs?raw';
+import inspectorHooks from '../../snippets/inspector-hooks.rs?raw';
+import inspectorParams from '../../snippets/inspector-params.rs?raw';
 
-- **CPUI types are never re-exported.** Your pages name `cpui::Ui` from
-  your own `cpui` dependency (the same crate that provides `App` and
-  `run`), so editor go-to-definition and the language server resolve
-  against exactly the version you selected.
-- **Version differences are absorbed inside.** Methods that arrived after
-  0.1.3 (back/forward input, middle-click, scroll offsets) are reached
-  through small helpers that degrade gracefully on older versions.
+The `leaf-router-cpui` crate connects the core router to CPUI. It supports
+the CPUI version line `>=0.1.3` with no upper bound (see
+[Compatibility](/compatibility/version-matrix/)). Two rules shape its API:
 
-## Scope and hooks
+- **CPUI types are never re-exported.** Pages name `cpui::Ui` from the
+  application's own `cpui` dependency, so editor go-to-definition resolves
+  against exactly the version the application selected.
+- **Version differences are absorbed inside.** CPUI APIs that arrived after
+  0.1.3 are reached through helpers in this crate that degrade gracefully on
+  older versions. See [Capability fallbacks](/compatibility/capability-fallbacks/).
 
-`with_scope(router, nav, f)` installs the current frame's snapshot and the
-shared `Rc<Nav>` while `f` renders:
+Every item below is public. Items marked *internal* exist for the crate's own
+machinery and for tests; application code should prefer the documented
+functions.
 
-```rust
-pub fn with_scope<R: Route, T>(
-    router: &Router<R>,
-    nav: Rc<Nav>,
-    f: impl FnOnce() -> T,
-) -> T
-```
+{/* item: leaf_router_cpui::with_scope */}
 
-All hooks return `None` outside a scope. Signatures at a glance (full
-guide: [Hooks](/concepts/hooks/)):
+## `with_scope`
 
-| Function | Returns |
-|---|---|
-| `use_router()` | `Option<RouterHandle>` |
-| `use_pathname()` | `Option<String>` |
-| `use_params()` | `Option<ParamMap>` |
-| `use_search_params()` | `Option<SearchParams>` |
-| `use_selected_layout_segment()` | `Option<String>` (first segment) |
-| `use_selected_layout_segments()` | `Option<Vec<String>>` |
-| `use_is_navigating()` | `Option<bool>` |
-| `use_route_state(init)` | `Option<State<T>>` |
-| `use_layout_state(scope, init)` | `Option<State<T>>` |
+`pub fn with_scope<R: Route, T>(router: &Router<R>, nav: Rc<Nav>, f: impl FnOnce() -> T) -> T`
 
-`RouterHandle` (cloneable) exposes the snapshot and queueing shortcuts:
+Installs the current frame's router snapshot and the shared navigation queue
+for the duration of `f`, then removes them. Every hook and every `Link`
+rendered inside `f` reads from this scope.
 
-| Method | Notes |
-|---|---|
-| `pathname() -> &str`, `generation() -> u64` | reads |
-| `can_go_back()`, `can_go_forward()` | history checks |
-| `params() -> ParamMap`, `search_params() -> SearchParams` | clones from the snapshot |
-| `segments() -> Vec<String>` | path segments |
-| `push_path(path) -> Result` | queues a push |
-| `push(&route)` | queues a typed push |
-| `replace_path(path) -> Result` | queues a replacement |
-| `back()`, `forward()`, `refresh()`, `not_found()` | queue the matching intent |
+**Parameters**
 
-## Link
+| Name | Type | Description |
+|---|---|---|
+| `router` | `&Router<R>` | The router to snapshot. Values are captured once per scope. |
+| `nav` | `Rc<Nav>` | The frame's navigation queue. `Link` and `RouterHandle` queue intents into it. |
+| `f` | `impl FnOnce() -> T` | The render closure. |
 
-`Link<R: Route>` is a CPUI `Widget` (so `ui.add(Link::new(...))` returns a
-clickable `Element`). It queues navigation into the frame's `Nav`
-(install the scope first — outside a scope it renders but cannot
-navigate).
+**Returns** Whatever `f` returns.
 
-```rust
-ui.add(Link::new("About", Route::About));
-ui.add(Link::new("User 42", Route::UsersId("42".to_owned()))
-    .exact());
-```
+**Panics** Never. Scopes may nest; the innermost scope wins and the outer one
+is restored when it ends.
 
-Constructors and builders:
+**Behavior**
+- The snapshot is cached while the route is unchanged, so steady frames do
+  not rebuild it.
+- Outside any scope, every hook returns `None` instead of panicking.
+- Navigation queued inside the scope is applied by the caller afterwards
+  (usually `Router::apply`).
 
-| Item | Effect |
-|---|---|
-| `Link::new(label, target)` | link showing `label`, navigating to `target` on click |
-| `.replace()` | replaces the current history entry instead of pushing |
-| `.keep_state()` | carries route state to the destination |
-| `.exact()` | active only on an exact path match (default: root is exact, others match by segment prefix) |
-| `.new_window()` | modified click (Command/Ctrl or middle) opens a new window instead of navigating here |
+**Allocation** One snapshot per changed route; no allocation on a steady
+frame.
 
-Getters: `label()`, `target()`, `is_replace()`, `is_keep_state()`,
-`is_exact()`, `is_new_window()`. Active links use the theme's primary
-button look; inactive links use the link look. Full behavior:
-[Navigation](/concepts/navigation/).
+**Example**
 
-## WindowRouters
+<Code code={appWiring} lang="rust" title="examples/hello/src/main.rs" />
 
-One `Router<R>` per CPUI window, for multi-window apps:
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
 
-| Method | Notes |
-|---|---|
-| `new()` | empty collection (also `Default`) |
-| `router_for(ui, initial)` | `&mut Router<R>` for `ui`'s window; `initial: FnOnce() -> R` supplies the first route (or a queued new-window request wins) |
-| `open_in_new_window(ui, route)` | requests a window that starts at `route` |
-| `open_queued(ui, &nav)` | consumes a queued open-new-window intent; `bool` whether one was taken |
-| `window_count()`, `pending_count()`, `is_empty()` | bookkeeping |
+**See also** [Hooks](/concepts/hooks/), [`RouterHandle`](#routerhandle)
 
-Wiring order matters (clone route → scoped render → `open_queued` →
-re-fetch router → apply): [Multiple windows](/concepts/multiple-windows/).
+{/* item: leaf_router_cpui::hooks::RouterHandle */}
+
+## `RouterHandle`
+
+A cloneable handle to the scoped router. [`use_router`](#use_router) returns
+`Some(RouterHandle)` inside a scope. The read accessors return values from the
+snapshot taken when the scope was installed; the queue methods delegate to the
+frame's shared `Nav`.
+
+### `pathname`
+
+`pub fn pathname(&self) -> &str`
+
+The current path, for example `"/users/42"`. Borrows from the handle.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `generation`
+
+`pub fn generation(&self) -> u64`
+
+A counter incremented on every applied navigation. It is useful as a cache
+key: equal generations mean equal router state.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `can_go_back` / `can_go_forward`
+
+`pub fn can_go_back(&self) -> bool` · `pub fn can_go_forward(&self) -> bool`
+
+Whether history has an entry behind or ahead of the current one. Use them to
+disable Back and Forward buttons instead of queueing intents that will be
+ignored.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `params`
+
+`pub fn params(&self) -> ParamMap`
+
+A copy of the route parameters of the current route. In a page, prefer the
+typed `Params` struct; the map is for shared components that render under many
+routes.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `search_params`
+
+`pub fn search_params(&self) -> SearchParams`
+
+A copy of the parsed query parameters of the current location.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `segments`
+
+`pub fn segments(&self) -> Vec<String>`
+
+The path segments of the current location. Allocates a vector per call.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `push_path` / `push`
+
+`pub fn push_path(&self, path: &str) -> Result<(), RouteError>` ·
+`pub fn push<R: Route>(&self, route: &R)`
+
+Queues a push of `path` (parsed and normalized immediately) or of a typed route.
+`push_path` returns `Err` for an invalid path and queues nothing. The last
+intent in a frame wins; see [Navigation](/concepts/navigation/).
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `replace_path`
+
+`pub fn replace_path(&self, path: &str) -> Result<(), RouteError>`
+
+Queues replacing the current history entry. Same error rules as `push_path`.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `back` / `forward` / `refresh` / `not_found`
+
+`pub fn back(&self)` · `pub fn forward(&self)` · `pub fn refresh(&self)` ·
+`pub fn not_found(&self)`
+
+Queue the matching navigation intent. `back` and `forward` are ignored at the
+ends of history; `refresh` remounts the current route's state; `not_found`
+renders the not-found route.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::hooks::use_router */}
+
+## `use_router`
+
+`pub fn use_router() -> Option<RouterHandle>`
+
+Returns a handle to the current router, or `None` outside a scope.
+**Allocation** Allocates only when the scope was installed (the handle shares the scope's data).
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+**Example**
+
+<Code code={inspectorHooks} lang="rust" title="examples/hello/src/ui_kit.rs" />
+
+{/* item: leaf_router_cpui::hooks::use_pathname */}
+
+## `use_pathname`
+
+`pub fn use_pathname() -> Option<String>`
+
+The current path, or `None` outside a scope. Allocates a copy per call; use
+it for comparisons and display.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::hooks::use_params */}
+
+## `use_params`
+
+`pub fn use_params() -> Option<ParamMap>`
+
+The current route parameters as an untyped map, or `None` outside a scope.
+Prefer the generated `Params` struct in pages; see
+[Dynamic and catch-all](/concepts/dynamic-and-catch-all/).
+
+{/* item: leaf_router_cpui::hooks::use_search_params */}
+
+## `use_search_params`
+
+`pub fn use_search_params() -> Option<SearchParams>`
+
+The current query parameters, or `None` outside a scope. See
+[Search params](/concepts/search-params/).
+
+**Example**
+
+<Code code={inspectorParams} lang="rust" title="examples/hello/src/ui_kit.rs" />
+
+{/* item: leaf_router_cpui::hooks::use_selected_layout_segment */}
+
+## `use_selected_layout_segment`
+
+`pub fn use_selected_layout_segment() -> Option<String>`
+
+The first segment of the current path, or `None` at the root path and outside
+a scope. Layouts use it to highlight the active section.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::hooks::use_selected_layout_segments */}
+
+## `use_selected_layout_segments`
+
+`pub fn use_selected_layout_segments() -> Option<Vec<String>>`
+
+All segments of the current path, or `None` outside a scope. Allocates a
+vector per call.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::hooks::use_is_navigating */}
+
+## `use_is_navigating`
+
+`pub fn use_is_navigating() -> Option<bool>`
+
+Whether a navigation intent is queued in this frame, or `None` outside a
+scope. Use it to disable a submit button after the first click.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::hooks::use_route_state */}
+
+## `use_route_state`
+
+`pub fn use_route_state<T: Clone + 'static>(init: impl FnOnce() -> T) -> Option<State<T>>`
+
+State scoped to the current route, keyed by the current pathname. `init` runs
+once per mount; the entry is discarded when navigation leaves the route or
+changes its parameters, and on refresh. Returns `None` outside a scope. See
+[State](/concepts/state/).
+
+{/* item: leaf_router_cpui::hooks::use_layout_state */}
+
+## `use_layout_state`
+
+`pub fn use_layout_state<T: Clone + 'static>(scope: &str, init: impl FnOnce() -> T) -> Option<State<T>>`
+
+State scoped to the named layout scope, persisting across navigations while
+the scope is retained by the application's render glue (`Router::retain_layout_scopes`).
+Returns `None` outside a scope.
+
+{/* item: leaf_router_cpui::Link */}
+
+## `Link`
+
+`pub struct Link<R: Route>`
+
+A CPUI `Widget` that renders a link and queues navigation when clicked. Place
+it with `ui.add(...)`. It requires an active scope: outside one it renders but
+cannot navigate.
+
+The link is active when the current pathname matches the target (root paths
+match exactly; other paths match by segment prefix unless
+[`exact`](#exact) is set). Active links use the theme's primary button look,
+inactive ones the link look.
+
+**Trait impls** `Widget`. Construct with [`Link::new`](#new).
+
+**Example**
+
+<Code code={homePage} lang="rust" title="examples/hello/src/routes/page.rs" />
+
+{/* item: leaf_router_cpui::link::Link::new */}
+
+### `Link::new`
+
+`pub fn new(label: impl Into<String>, target: R) -> Self`
+
+Creates a link showing `label` that navigates to `target` on click.
+**Since** 0.1.0 · **Stability** stable · **Needs** `widget-trait`
+
+### `replace`
+
+`pub fn replace(self) -> Self`
+
+Replaces the current history entry instead of pushing a new one.
+**Since** 0.1.0 · **Stability** stable · **Needs** `widget-trait`
+
+### `keep_state`
+
+`pub fn keep_state(self) -> Self`
+
+Carries route state to the destination entry (see `Nav` keep-state intents).
+**Since** 0.1.0 · **Stability** stable · **Needs** `widget-trait`
+
+### `exact`
+
+`pub fn exact(self) -> Self`
+
+Makes active styling require an exact path match. By default only the root
+path is exact and other paths match by segment prefix.
+**Since** 0.1.0 · **Stability** stable · **Needs** `widget-trait`
+
+### `new_window`
+
+`pub fn new_window(self) -> Self`
+
+A modified click (Command/Ctrl or middle button) opens the target in a new
+window instead of navigating the current one. Plain clicks always navigate in
+the current window. On single-window platforms (iOS, Android) the request is
+ignored and the link behaves normally.
+**Since** 0.1.0 · **Stability** stable · **Needs** `widget-trait`, `window-id`, `open-window`; the modified-click test needs `command-modifier` and `middle-click`
+
+### `label` / `target` / `is_replace` / `is_keep_state` / `is_exact` / `is_new_window`
+
+`pub fn label(&self) -> &str` · `pub fn target(&self) -> &R` ·
+`pub fn is_replace(&self) -> bool` · `pub fn is_keep_state(&self) -> bool` ·
+`pub fn is_exact(&self) -> bool` · `pub fn is_new_window(&self) -> bool`
+
+Read the configured fields. Used by tests and by wrappers that decorate a link.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::WindowRouters */}
+
+## `WindowRouters`
+
+`pub struct WindowRouters<R: Route>`
+
+One `Router<R>` per CPUI window. CPUI apps can open several windows that share
+one `App`, so each window needs its own router keyed by `Ui::window()`. See
+[Multiple windows](/concepts/multiple-windows/).
+
+**Trait impls** `Default`. Construct with [`new`](#new).
+
+### `new`
+
+`pub fn new() -> Self`
+
+An empty collection (also available as `Default::default()`).
+**Since** 0.1.0 · **Stability** stable · **Needs** `window-id`
+
+### `router_for`
+
+`pub fn router_for(&mut self, ui: &Ui<'_>, initial: impl FnOnce() -> R) -> &mut Router<R>`
+
+The router for `ui`'s window, creating it on first use. A queued new-window
+request for that window wins over `initial`. The returned borrow must end
+before the next call (clone what you need, or re-fetch after rendering).
+**Since** 0.1.0 · **Stability** stable · **Needs** `window-id`
+
+### `open_in_new_window`
+
+`pub fn open_in_new_window(&mut self, ui: &mut Ui<'_>, route: R)`
+
+Requests a new window starting at `route`. The window is actually opened by
+CPUI; on single-window platforms the request is ignored.
+**Since** 0.1.0 · **Stability** stable · **Needs** `window-id`, `open-window`
+
+### `open_queued`
+
+`pub fn open_queued(&mut self, ui: &mut Ui<'_>, nav: &Nav) -> bool`
+
+Consumes a queued open-new-window intent from `nav` (queued by `Link::new_window`
+or `Nav::open_new_window`) and opens it. Returns whether one was taken. Call it
+**after** rendering and **before** applying the rest of the navigation.
+**Since** 0.1.0 · **Stability** stable · **Needs** `window-id`, `open-window`
+
+### `window_count` / `pending_count` / `is_empty`
+
+`pub fn window_count(&self) -> usize` ·
+`pub fn pending_count(&self) -> usize` · `pub fn is_empty(&self) -> bool`
+
+Bookkeeping: routers tracked so far, queued windows not yet created, and
+whether none exist. Useful in tests.
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router_cpui::compat */}
 
 ## Compat helpers
 
-Small functions wrapping CPUI calls whose availability varies by version.
-On versions that have the real API, the real call is used; on 0.1.3 the
-helpers degrade (no-op / neutral values) so the same app code compiles
-and runs everywhere.
+Functions wrapping CPUI calls whose availability varies by version. On
+versions that have the real API the real call is used; on 0.1.3 they degrade
+(no-op or neutral value) so the same application code compiles everywhere.
 
-| Function | Purpose |
-|---|---|
-| `poll_back_forward(ui, nav)` | queue back/forward intents from hardware input when present; harmless before 0.1.4 |
-| `scroll_offset(ui, area)` | read a scroll area's offset (`0.0` where unsupported) |
-| `restore_scroll(ui, area, offset)` | restore a saved offset (no-op where unsupported) |
-| `set_title(ui, title)` | set the window title (page `TITLE` handling) |
+{/* item: leaf_router_cpui::compat::poll_back_forward */}
 
-They are also available under `leaf_router_cpui::compat::`, alongside the
-fallback traits (`BackPressedFallback`, `ForwardPressedFallback`,
-`ScrollOffsetFallback`, `SetScrollOffsetFallback`,
-`MiddleClickedFallback`) used internally — application code should prefer
-the functions above.
+### `poll_back_forward`
+
+`pub fn poll_back_forward(ui: &Ui<'_>, nav: &Nav)`
+
+Queues Back and Forward intents from mouse and keyboard input when the CPUI version provides it (0.1.4+). On 0.1.3 it does nothing; bind keys to `nav.back()`/`nav.forward()` instead.
+**Since** 0.1.0 · **Stability** stable · **Needs** `back-forward-input` (fallback: no-op)
+
+{/* item: leaf_router_cpui::compat::scroll_offset */}
+
+### `scroll_offset`
+
+`pub fn scroll_offset(ui: &Ui<'_>, area: &Response) -> f32`
+
+The scroll offset of a scroll area's response, in logical pixels. Returns `0.0` where the CPUI version cannot report it (0.1.3).
+**Since** 0.1.0 · **Stability** stable · **Needs** `scroll-offset` (fallback: `0.0`)
+
+{/* item: leaf_router_cpui::compat::restore_scroll */}
+
+### `restore_scroll`
+
+`pub fn restore_scroll(ui: &mut Ui<'_>, area: &Response, offset: f32)`
+
+Sets a scroll area's offset. A no-op where the CPUI version cannot set it (0.1.3), so scroll restoration degrades to the top of the page there.
+**Since** 0.1.0 · **Stability** stable · **Needs** `set-scroll-offset` (fallback: no-op)
+
+{/* item: leaf_router_cpui::compat::set_title */}
+
+### `set_title`
+
+`pub fn set_title(ui: &mut Ui<'_>, title: &str)`
+
+Sets the window title. Called by generated code when a page declares
+`pub const TITLE`. See [Titles, i18n and theming](/guides/titles-i18n-theming/).
+**Since** 0.1.0 · **Stability** stable · **Needs** `set-title`
+
+{/* item: leaf_router_cpui::compat::current_window */}
+
+### `current_window` *internal*
+
+`pub fn current_window(ui: &Ui<'_>) -> Window`
+
+The CPUI window currently being built. Used by `WindowRouters`.
+**Since** 0.1.0 · **Stability** stable · **Needs** `window-id`
+
+{/* item: leaf_router_cpui::compat::open_window */}
+
+### `open_window` *internal*
+
+`pub fn open_window(ui: &mut Ui<'_>, window: Window, title: &str)`
+
+Opens (or focuses) a named window with a title. Used by `WindowRouters`.
+**Since** 0.1.0 · **Stability** stable · **Needs** `open-window`
+
+{/* item: leaf_router_cpui::compat::show_link_button */}
+
+### `show_link_button` *internal*
+
+`pub fn show_link_button(ui: &mut Ui<'_>, label: &str, active: bool) -> (LinkOutcome, Response)`
+
+Draws the button a `Link` uses (primary when active, link style otherwise) and
+reports whether it was clicked and whether the click was modified
+(Command/Ctrl or middle button). Used by `Link`.
+**Since** 0.1.0 · **Stability** stable · **Needs** `button-link-style`, `command-modifier`
+
+{/* item: leaf_router_cpui::compat::LinkOutcome */}
+
+### `LinkOutcome` *internal*
+
+`pub struct LinkOutcome { pub clicked: bool, pub modified: bool }`
+
+The result of `show_link_button`: `clicked` is a completed click, `modified` is
+whether a platform modifier or middle button was held. Used by `Link` to decide
+between pushing and opening a new window.
+
+## Fallback traits
+
+`BackPressedFallback`, `ForwardPressedFallback`, `ScrollOffsetFallback`,
+`SetScrollOffsetFallback`, and `MiddleClickedFallback` are extension traits
+implemented for the CPUI types they extend. They exist so that calls such as
+`ui.back_pressed()` resolve to CPUI's inherent method when the version has it
+and to the neutral fallback otherwise. Application code should call the
+compat helpers above, not these traits.
