@@ -45,6 +45,7 @@ export default defineConfig({
 						{ label: 'Scroll restoration', slug: 'concepts/scroll-restoration' },
 						{ label: 'Multiple windows', slug: 'concepts/multiple-windows' },
 						{ label: 'The immediate-mode model', slug: 'concepts/immediate-mode' },
+						{ label: 'Security', slug: 'concepts/security' },
 					],
 				},
 				{
@@ -71,6 +72,9 @@ export default defineConfig({
 						{ label: 'CLI', slug: 'reference/cli' },
 						{ label: 'Configuration', slug: 'reference/configuration' },
 						{ label: 'Errors and diagnostics', slug: 'reference/errors-and-diagnostics' },
+						{ label: 'Cargo features', slug: 'reference/cargo-features' },
+						{ label: 'Environment variables', slug: 'reference/environment-variables' },
+						{ label: 'Limits and constants', slug: 'reference/limits-and-constants' },
 						{ label: 'Glossary', slug: 'reference/glossary' },
 					],
 				},
