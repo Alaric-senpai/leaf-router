@@ -9,6 +9,7 @@ import locationNormalize from '../../snippets/location-normalize.rs?raw';
 import locationParts from '../../snippets/location-parts.rs?raw';
 import searchParamsRead from '../../snippets/search-params-read.rs?raw';
 import searchParamsUpdate from '../../snippets/search-params-update.rs?raw';
+import paramMap from '../../snippets/param-map.rs?raw';
 
 The `leaf-router` crate is framework-independent: it has **no dependencies**
 and never mentions CPUI. It owns the parsed URL (`Location`), query
@@ -268,34 +269,54 @@ Details and recipes: [Search params](/concepts/search-params/).
 
 ## ParamValue and ParamMap
 
-The untyped parameter bag returned by hooks and `Route::param_map`:
+{/* item: leaf_router::ParamValue */}
+
+The untyped parameter bag returned by hooks (`use_params`) and
+`Route::param_map`:
 
 ```rust
 pub enum ParamValue {
-    One(String),
-    Many(Vec<String>),
+    One(String),        // a [id] segment: one value
+    Many(Vec<String>),  // a [...rest] catch-all: zero or more values
 }
 ```
 
-- `ParamValue::first() -> Option<&str>` — first value, if any.
-- `ParamValue::all() -> &[String]` — every value (a one-element slice for
-  `One`).
+- `ParamValue::first(&self) -> Option<&str>`: the first value, if any.
+- `ParamValue::all(&self) -> &[String]`: every value; a `One` is a
+  one-element slice, and a catch-all can be empty.
 
-`ParamMap` is an ordered list of `(String, ParamValue)`:
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+{/* item: leaf_router::ParamMap */}
+
+`ParamMap` is an ordered list of `(String, ParamValue)` entries:
 
 | Method | Notes |
 |---|---|
 | `from_pairs(pairs)` | builds from any `IntoIterator<Item = (impl Into<String>, ParamValue)>` |
 | `get(key)` | `Option<&ParamValue>` |
-| `get_str(key)` | `Option<&str>` — first value as `&str` |
+| `get_str(key)` | `Option<&str>`: first value as `&str` |
 | `get_all(key)` | `&[String]` of values (empty when absent) |
 | `iter()` | iterator of `(&String, &ParamValue)` |
 | `len()` / `is_empty()` | entry count |
 
+```rust title="examples/api-tour/src/main.rs"
+<Code code={paramMap} lang="rust" />
+```
+
+`Default` is the empty map. Typed access in pages goes through the
+generated `Params` struct instead;
+[see Dynamic and catch-all](/concepts/dynamic-and-catch-all/).
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
 ## Route trait
 
-Implemented by the generated `Route` enum; you may also hand-write one for
-tests or tools.
+{/* item: leaf_router::Route */}
+
+The contract between the router and a route enum. The generated `Route`
+enum implements it; hand-written implementations are useful for tests,
+tools, and the examples.
 
 ```rust
 pub trait Route: Clone + Eq + Debug {
@@ -307,8 +328,19 @@ pub trait Route: Clone + Eq + Debug {
 }
 ```
 
-`parse`/`path` must round-trip: `Route::parse` of a location built from
-`path()` yields an equal route. `href()` is the link target string.
+**Contract**
+- `parse`/`path` round-trip: parsing a location built from `path()`
+  yields an equal route.
+- `parse` never panics on arbitrary input; an unrecognized path returns
+  the `not_found` variant.
+- `not_found()` returns the variant rendered for unmatched paths.
+- `href()` is the link target string; `param_map()` exposes the route's
+  parameters to untyped consumers.
+
+**Allocation** `path` and `href` allocate a `String`; `parse` allocates only
+when the route owns parameter strings.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
 
 ## History
 
