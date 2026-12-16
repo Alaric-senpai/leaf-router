@@ -96,7 +96,8 @@ fn docs_check() -> ExitCode {
     }
     // No tracked file may reference the untracked notebook. The notebook
     // machinery itself (AGENTS.md, the instruction contract; xtask, which
-    // creates and checks the notebook) is exempt by definition.
+    // creates and checks the notebook; the documentation guidelines that
+    // describe how to use it) is exempt by definition.
     let tracked = Command::new("git")
         .args(["ls-files"])
         .current_dir(&root)
@@ -105,7 +106,10 @@ fn docs_check() -> ExitCode {
         if out.status.success() {
             let files = String::from_utf8_lossy(&out.stdout);
             for file in files.lines() {
-                if file == "AGENTS.md" || file.starts_with("xtask/") {
+                if file == "AGENTS.md"
+                    || file == "sites/docs/GUIDELINES.md"
+                    || file.starts_with("xtask/")
+                {
                     continue;
                 }
                 let path = root.join(file);
