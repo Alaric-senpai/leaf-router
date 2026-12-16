@@ -82,6 +82,37 @@ pub struct RouteInfo {
 `pattern_key()` renders the URL pattern, e.g. `"/users/[id]"` — the same
 pattern `cargo leaf routes` prints.
 
+### pattern_key_lower
+
+`pub fn pattern_key_lower(&self) -> String`
+
+The pattern key lowercased. The scanner uses it to detect routes that differ
+only in case, which conflict on case-insensitive filesystems.
+
+### route_priority
+
+`pub fn route_priority(route: &RouteInfo) -> (u8, usize)`
+
+The sort rank used when generating `Route::parse`: the highest segment rank in
+the route (static, then dynamic, then catch-all, then optional catch-all),
+then the segment count. Lower sorts first, so static routes win over dynamic
+ones with the same shape.
+
+### codegen::variant_name
+
+`pub fn variant_name(segments: &[Segment]) -> String`
+
+The PascalCase enum variant for a pattern: the root is `Home`, otherwise the
+segments are concatenated (`users` + `[id]` becomes `UsersId`). Groups do not
+contribute.
+
+### codegen::ident
+
+`pub fn ident(name: &str) -> String`
+
+Makes a valid Rust identifier, raw-escaping language keywords (`type` becomes
+`r#type`). Applied to parameter names and module names derived from folders.
+
 ### RouteTree
 
 ```rust
