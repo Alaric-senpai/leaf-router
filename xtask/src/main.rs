@@ -11,6 +11,7 @@ fn main() -> ExitCode {
         Some("ai-docs-init") => ai_docs_init(),
         Some("docs-check") => docs_check(),
         Some("docs-lint") => docs_lint(),
+        Some("docs-api") => docs_api(&args[1..]),
         Some("rename") => rename_project(&args[1..]),
         Some("compat") => compat_harness(&args[1..]),
         Some("size") => size_check(&args[1..]),
@@ -19,7 +20,7 @@ fn main() -> ExitCode {
         Some("screenshots") => screenshots(),
         _ => {
             eprintln!(
-                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|rename|compat|size|release-check|docs-snippets|screenshots>"
+                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|docs-api|rename|compat|size|release-check|docs-snippets|screenshots>"
             );
             ExitCode::from(2)
         }
@@ -988,6 +989,140 @@ fn lint_page(rel: &str, text: &str) -> usize {
         problems += 1;
     }
     problems
+}
+
+/// Reports which public items are missing from the reference pages.
+///
+/// A pragmatic baseline: it scans `pub` items in the four crates and
+/// checks each name appears somewhere under `sites/docs/.../reference/`.
+/// Without `--check` it is report-only; `--check` fails while items are
+/// missing (wire it into CI once the reference is complete).
+fn docs_api(args: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let check = args.iter().any(|a| a == "--check");
+    let mut items: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    let crates_dir = root.join("crates");
+    let mut crate_names: Vec<String> = match fs::read_dir(&crates_dir) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.join("Cargo.toml").is_file())
+            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
+            .collect(),
+        Err(e) => {
+            eprintln!("docs-api: read {}: {e}", crates_dir.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    crate_names.sort();
+    for krate in &crate_names {
+        let mut names = std::collections::BTreeSet::new();
+        let src = crates_dir.join(krate).join("src");
+        if let Err(e) = collect_public_items(&src, &mut names) {
+            eprintln!("docs-api: {krate}: {e}");
+            return ExitCode::FAILURE;
+        }
+        items.insert(krate.clone(), names);
+    }
+    let reference_dir = root.join("sites/docs/src/content/docs/reference");
+    let mut reference = String::new();
+    if let Ok(entries) = fs::read_dir(&reference_dir) {
+        let mut files: Vec<_> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("md"))
+            .collect();
+        files.sort();
+        for file in files {
+            if let Ok(text) = fs::read_to_string(&file) {
+                reference.push_str(&text);
+                reference.push('\n');
+            }
+        }
+    }
+    let mut missing_total = 0usize;
+    for (krate, names) in &items {
+        let missing: Vec<&String> = names
+            .iter()
+            .filter(|name| !contains_word(&reference, name))
+            .collect();
+        println!(
+            "{krate}: {} public item(s), {} missing from the reference",
+            names.len(),
+            missing.len()
+        );
+        for name in &missing {
+            println!("  - {name}");
+        }
+        missing_total += missing.len();
+    }
+    println!("docs-api: baseline missing-items count = {missing_total}");
+    if check && missing_total > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn collect_public_items(
+    dir: &Path,
+    out: &mut std::collections::BTreeSet<String>,
+) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_public_items(&path, out)?;
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+            let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            for line in text.lines() {
+                let line = line.trim_start();
+                let Some(rest) = line.strip_prefix("pub ") else {
+                    continue;
+                };
+                if rest.starts_with('(') || rest.starts_with("use ") {
+                    continue;
+                }
+                for kind in [
+                    "fn ", "struct ", "enum ", "trait ", "const ", "type ", "mod ",
+                ] {
+                    if let Some(after) = rest.strip_prefix(kind) {
+                        let name: String = after
+                            .chars()
+                            .take_while(|c| c.is_alphanumeric() || *c == '_')
+                            .collect();
+                        if !name.is_empty() {
+                            out.insert(name);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn contains_word(haystack: &str, needle: &str) -> bool {
+    let mut start = 0;
+    while let Some(pos) = haystack[start..].find(needle) {
+        let begin = start + pos;
+        let end = begin + needle.len();
+        let before_ok = haystack[..begin]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        let after_ok = haystack[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        if before_ok && after_ok {
+            return true;
+        }
+        start = end;
+    }
+    false
 }
 
 fn is_ignored(root: &Path, path: &str) -> bool {
