@@ -39,10 +39,20 @@ Two long-lived branches:
 - **`main`** — the production branch. Only `dev` may merge into `main`;
   a pull request from any other branch into `main` is rejected by CI.
 
-Merging `dev` into `main` triggers the release workflow: it runs the
-full check suite, publishes `leaf-router`, `leaf-router-build`,
-`leaf-router-cpui`, and `cargo-leaf` to crates.io in that order, and
-creates a GitHub release from the matching `CHANGELOG.md` section.
+Merging into `main` does not release anything by itself: the workflow
+only runs when a version tag is pushed. Pushing `v<version>` for a commit
+on `main` runs the full check suite, publishes `leaf-router`,
+`leaf-router-build`, `leaf-router-cpui`, and `cargo-leaf` to crates.io in
+that order (skipping any version already published), and creates a
+GitHub release from the matching `CHANGELOG.md` section.
 To release, bump `[workspace.package] version`, move the changelog
-entries into a dated section for that version, and merge `dev` into
-`main`.
+entries into a dated section for that version, merge `dev` into `main`,
+then push the tag:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Documentation-only or other non-crate changes need no release: merge them
+to `main` and stop there.
