@@ -62,6 +62,7 @@ pub fn inspector(ui: &mut Ui<'_>, app: &crate::AppState) {
                     ui.text("Hook values for this frame").muted().text_sm();
                     ui.separator();
 
+                    // docs:start inspector-hooks
                     if let Some(router) = &router {
                         stat_row(ui, "pathname", router.pathname());
                         stat_row(ui, "generation", &router.generation().to_string());
@@ -81,10 +82,12 @@ pub fn inspector(ui: &mut Ui<'_>, app: &crate::AppState) {
                         "navigating",
                         yes_no(leaf_router_cpui::use_is_navigating().unwrap_or(false)),
                     );
+                    // docs:end inspector-hooks
                     stat_row(ui, "scope", &segment_text());
                     stat_row(ui, "signed in", yes_no(app.signed_in));
                     stat_row(ui, "scroll", &format!("{:.0} px", app.scroll_offset));
 
+                    // docs:start inspector-params
                     ui.separator();
                     section_label(ui, "Params");
                     match leaf_router_cpui::use_params() {
@@ -110,6 +113,7 @@ pub fn inspector(ui: &mut Ui<'_>, app: &crate::AppState) {
                         }
                         _ => stat_row(ui, "none", "—"),
                     }
+                    // docs:end inspector-params
 
                     ui.separator();
                     section_label(ui, "History intents");
