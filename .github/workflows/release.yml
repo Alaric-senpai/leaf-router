@@ -69,20 +69,29 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          version="${{ steps.version.outputs.version }}"
+          published() {
+            # HTTP 200 means this exact version is already on crates.io.
+            [ "$(curl -s -A 'leaf-router release workflow' -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/$1/$version")" = "200" ]
+          }
           for c in leaf-router leaf-router-build leaf-router-cpui cargo-leaf; do
+            if published "$c"; then
+              echo "$c $version already published; skipping."
+              continue
+            fi
             cargo publish -p "$c"
-            # Wait until the sparse index serves the crate so the next
+            # Wait until crates.io serves the crate so the next
             # dependent crate can resolve it.
             indexed=""
-            for i in $(seq 1 30); do
-              if cargo search "$c" --limit 1 | grep -q "^$c = "; then
+            for i in $(seq 1 60); do
+              if published "$c"; then
                 indexed=1
                 break
               fi
               sleep 5
             done
             if [ -z "$indexed" ]; then
-              echo "::error::$c did not appear in the index in time."
+              echo "::error::$c did not appear on crates.io in time."
               exit 1
             fi
           done
