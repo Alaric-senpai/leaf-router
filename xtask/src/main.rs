@@ -943,6 +943,10 @@ fn lint_page(rel: &str, text: &str) -> usize {
                         .to_string();
                     let mut chars = clean.chars();
                     let first_upper = chars.next().is_some_and(char::is_uppercase);
+                    // Single letters (glossary ranges like "M to R") are not words.
+                    if clean.chars().count() == 1 {
+                        continue;
+                    }
                     if first_upper && !HEADING_ALLOW.contains(&clean.as_str()) {
                         report(line_no, &format!("heading not sentence case: `{heading}`"));
                         problems += 1;

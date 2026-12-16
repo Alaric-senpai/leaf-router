@@ -1,0 +1,32 @@
+name: Docs problem
+description: A page is wrong, stale, or broken.
+title: "docs: "
+labels: ["docs-bug"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page URL or path
+      placeholder: https://leaf-router.vercel.app/concepts/navigation/
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+      description: Quote the text or describe the gap.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Leaf Router and CPUI versions, if relevant.
+  - type: textarea
+    id: found
+    attributes:
+      label: How you found it
