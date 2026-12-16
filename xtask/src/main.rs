@@ -1035,7 +1035,7 @@ fn docs_api(args: &[String]) -> ExitCode {
         let mut files: Vec<_> = entries
             .filter_map(Result::ok)
             .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("md"))
+            .filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("md" | "mdx")))
             .collect();
         files.sort();
         for file in files {
