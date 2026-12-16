@@ -12,6 +12,7 @@ members = [
     "crates/cargo-leaf",
     "examples/hello",
     "examples/multi-window",
+    "examples/api-tour",
     "xtask",
 ]
 resolver = "3"
