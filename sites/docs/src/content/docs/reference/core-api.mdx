@@ -7,6 +7,8 @@ import { Code } from '@astrojs/starlight/components';
 import locationParse from '../../snippets/location-parse.rs?raw';
 import locationNormalize from '../../snippets/location-normalize.rs?raw';
 import locationParts from '../../snippets/location-parts.rs?raw';
+import searchParamsRead from '../../snippets/search-params-read.rs?raw';
+import searchParamsUpdate from '../../snippets/search-params-update.rs?raw';
 
 The `leaf-router` crate is framework-independent: it has **no dependencies**
 and never mentions CPUI. It owns the parsed URL (`Location`), query
@@ -198,25 +200,71 @@ failure modes.
 
 ## SearchParams
 
-Ordered `(key, value)` pairs with repeated keys preserved. Parsing is
-infallible.
+{/* item: leaf_router::SearchParams */}
 
-| Method | Returns |
-|---|---|
-| `parse(input: &str) -> SearchParams` | pairs split on `&`, then first `=` |
-| `get(key)` | `Option<&str>` — first value |
-| `get_all(key)` | `Vec<&str>` — all values, in order |
-| `has(key)` | `bool` |
-| `iter()` | iterator of `(&str, &str)` in order |
-| `len()` / `is_empty()` | pair count / emptiness |
-| `set(key, value)` | **new** `SearchParams` (all values of `key` replaced) |
-| `remove(key)` | **new** `SearchParams` without `key` |
-| `to_query_string()` | encoded `a=1&b=2` string |
+Ordered `(key, value)` pairs with repeated keys preserved, parsed from a
+query string. Parsing is infallible: untrusted input never panics.
 
-Decoding accepts `+` and percent-encoding; malformed percent sequences are
-kept literally. Encoding writes spaces as `+` and percent-encodes reserved
-bytes, so `parse(s.to_query_string())` round-trips. Details:
-[Search params](/concepts/search-params/).
+### `SearchParams::parse`
+
+{/* item: leaf_router::SearchParams::parse */}
+
+`pub fn parse(input: &str) -> SearchParams`
+
+Splits on `&`, then each pair on its first `=`; a pair without `=` is a key
+with an empty value, and empty pairs are skipped. Keys and values are
+percent-decoded (`+` means a space); malformed escapes are kept literally.
+
+**Panics** Never.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### Reading
+
+{/* item: leaf_router::SearchParams::get */}
+
+`get(&self, key: &str) -> Option<&str>` returns the **first** value for a
+key. `get_all(&self, key: &str) -> Vec<&str>` returns every value in order
+(allocates the `Vec`, not the strings). `has(&self, key: &str) -> bool`
+tests presence. `iter(&self) -> impl Iterator<Item = (&str, &str)>` walks
+the pairs in order, and `len(&self) -> usize` / `is_empty(&self) -> bool`
+count them (a repeated key counts once per pair).
+
+```rust title="examples/api-tour/src/main.rs"
+<Code code={searchParamsRead} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### Updating: `set` and `remove`
+
+{/* item: leaf_router::SearchParams::set */}
+
+`set(&self, key: &str, value: &str) -> SearchParams` returns a **new** value
+with every existing pair for `key` removed and the new pair appended.
+`remove(&self, key: &str) -> SearchParams` returns a new value without the
+key. The original is never modified, so snapshots can be shared between
+frames.
+
+```rust title="examples/api-tour/src/main.rs"
+<Code code={searchParamsUpdate} lang="rust" />
+```
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+### `SearchParams::to_query_string`
+
+{/* item: leaf_router::SearchParams::to_query_string */}
+
+`pub fn to_query_string(&self) -> String`
+
+Encodes the pairs as `a=1&b=2` (no leading `?`), writing spaces as `+` and
+percent-encoding reserved bytes. Parsing the result returns the same pairs,
+so it is safe to store in a `Location` or a history entry.
+
+**Since** 0.1.0 · **Stability** stable · **Needs** core only
+
+Details and recipes: [Search params](/concepts/search-params/).
 
 ## ParamValue and ParamMap
 
