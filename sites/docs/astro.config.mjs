@@ -64,6 +64,7 @@ export default defineConfig({
 				{
 					label: 'Reference',
 					items: [
+						{ label: 'Overview', slug: 'reference' },
 						{ label: 'Route file conventions', slug: 'reference/route-file-conventions' },
 						{ label: 'Generated code', slug: 'reference/generated-code' },
 						{ label: 'Core API', slug: 'reference/core-api' },
