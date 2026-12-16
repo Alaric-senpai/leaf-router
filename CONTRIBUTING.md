@@ -27,3 +27,22 @@ cargo test
 
 Use Conventional Commits. Add a `CHANGELOG.md` entry for every user-visible
 change; prefix breaking changes with `**Breaking**`.
+
+## Branches and releases
+
+Two long-lived branches:
+
+- **`dev`** — all development happens here. Work on a branch off `dev`
+  and open a pull request back into `dev` for review. The pull request
+  must pass every check (formatting, clippy, tests, MSRV, docs, deny)
+  before it merges.
+- **`main`** — the production branch. Only `dev` may merge into `main`;
+  a pull request from any other branch into `main` is rejected by CI.
+
+Merging `dev` into `main` triggers the release workflow: it runs the
+full check suite, publishes `leaf-router`, `leaf-router-build`,
+`leaf-router-cpui`, and `cargo-leaf` to crates.io in that order, and
+creates a GitHub release from the matching `CHANGELOG.md` section.
+To release, bump `[workspace.package] version`, move the changelog
+entries into a dated section for that version, and merge `dev` into
+`main`.

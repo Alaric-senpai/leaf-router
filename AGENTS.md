@@ -413,7 +413,7 @@ These are **tests**, not aspirations.
 - `compat.yml`: the matrix in [§11](#11-testing-strategy), on PRs that touch `crates/leaf-router-cpui` or `compat/`.
 - `canary.yml`: daily; newest crates.io CPUI + `dev`; opens an issue on failure or on detecting a new release.
 - `docs.yml`: builds `sites/docs` (`npm ci && npm run build`), runs the link validator, validates snippets, and, on `main`, deploys to the chosen static host (host choice is a human decision, D-011).
-- `release.yml`: manual, human-triggered; publish order `leaf-router` → `leaf-router-build` → `leaf-router-cpui` → `cargo-leaf`. Uses trusted publishing where available. Never triggered by an agent without explicit instruction.
+- `release.yml`: automatic on a `dev` → `main` merge (pushes to `main` from any other source never release; manual dispatch is reserved for the repository owner); runs the full release check, then publishes `leaf-router` → `leaf-router-build` → `leaf-router-cpui` → `cargo-leaf` and creates a GitHub release from the matching CHANGELOG section. Agents must never trigger a manual release or run `cargo publish` without explicit human instruction.
 - Conventional Commits; CHANGELOG follows Keep a Changelog sections like CPUI (Added, Changed, Deprecated, Removed, Fixed), with entries starting `**Breaking**` and describing old and new usage on one line each.
 
 ---

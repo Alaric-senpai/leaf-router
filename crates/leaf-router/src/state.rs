@@ -108,7 +108,7 @@ impl StateStore {
     /// `init` on first use.
     ///
     /// Layout state persists until its scope is released with
-    /// [`StateStore::retain_layout_scopes`].
+    /// [`crate::Router::retain_layout_scopes`].
     pub fn get_or_layout<T: Clone + 'static>(
         &self,
         scope: &str,

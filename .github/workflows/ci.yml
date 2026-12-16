@@ -2,13 +2,41 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  branch-policy:
+    name: branch-policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pull request branches
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$BASE_REF" in
+            dev)
+              echo "branch-policy: pull request into dev is allowed."
+              ;;
+            main)
+              if [ "$HEAD_REF" = "dev" ]; then
+                echo "branch-policy: dev may merge into main."
+                exit 0
+              fi
+              echo "::error::branch-policy: only dev may merge into main (got branch '$HEAD_REF')."
+              exit 1
+              ;;
+            *)
+              echo "::error::branch-policy: pull requests must target dev (got base '$BASE_REF')."
+              exit 1
+              ;;
+          esac
+
   fmt-clippy-test:
     name: fmt / clippy / test (${{ matrix.os }})
     strategy:
@@ -51,4 +79,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      # Run the prebuilt static binary directly: the Docker-based action
+      # cannot use its musl Rust toolchain inside its container when the
+      # repository pins a toolchain file.
+      - name: Install cargo-deny
+        run: |
+          curl -L https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz | tar -xz -C /tmp --strip-components=1
+      - name: Run cargo-deny
+        run: /tmp/cargo-deny check

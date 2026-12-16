@@ -25,6 +25,7 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 description = "A file-based router for CPUI"
+repository = "https://github.com/Alaric-senpai/leaf-router"
 
 [workspace.metadata.leaf-router]
 core = "leaf-router"

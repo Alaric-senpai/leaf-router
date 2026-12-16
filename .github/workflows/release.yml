@@ -1,31 +1,98 @@
 name: Release
 
-# Manual, human-triggered only. Publish order: leaf-router -> leaf-router-build
-# -> leaf-router-cpui -> cargo-leaf. Never triggered automatically.
+# Publishes the workspace crates to crates.io and creates a GitHub
+# release whenever the dev branch merges into main. Pushes to main
+# that do not come from dev never release. Manual runs
+# (workflow_dispatch) are reserved for the repository owner.
+# Publish order: leaf-router -> leaf-router-build -> leaf-router-cpui
+# -> cargo-leaf.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      crates:
-        description: "Crates to publish (space-separated, in publish order)"
-        required: true
-        default: "leaf-router leaf-router-build leaf-router-cpui cargo-leaf"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  gate:
+    name: confirm release source
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.gate.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "Manual release run requested by the repository owner."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A release push must be a merge commit whose second parent
+          # (the branch that was merged in) is reachable from dev.
+          second=$(git rev-list --parents -n 1 HEAD | awk '{print $3}')
+          if [ -n "$second" ] && git branch -r --contains "$second" | grep -q 'origin/dev'; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Push to main did not come from dev; skipping release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
-    name: publish crates
+    name: publish crates and create release
+    needs: gate
+    if: needs.gate.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo xtask release-check
-      - name: Publish in order
+      - name: Full verification
+        run: cargo xtask release-check
+      - name: Determine version
+        id: version
         run: |
-          for c in ${{ inputs.crates }}; do
-            cargo publish -p "$c"
-          done
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name'] == 'leaf-router'))")
+          if git rev-parse "v$version" >/dev/null 2>&1; then
+            echo "::error::Tag v$version already exists. Bump the workspace version first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish crates
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          for c in leaf-router leaf-router-build leaf-router-cpui cargo-leaf; do
+            cargo publish -p "$c"
+            # Wait until the sparse index serves the crate so the next
+            # dependent crate can resolve it.
+            indexed=""
+            for i in $(seq 1 30); do
+              if cargo search "$c" --limit 1 | grep -q "^$c = "; then
+                indexed=1
+                break
+              fi
+              sleep 5
+            done
+            if [ -z "$indexed" ]; then
+              echo "::error::$c did not appear in the index in time."
+              exit 1
+            fi
+          done
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {flag=1; next} /^## \[/ {flag=0} flag' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "Release $version" > release-notes.md
+          fi
+          gh release create "v$version" --title "v$version" --notes-file release-notes.md --target "${{ github.sha }}"

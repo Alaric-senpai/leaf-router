@@ -74,7 +74,10 @@ fn copy_templates(src: &Path, dest: &Path) -> Result<(), String> {
 
 fn docs_check() -> ExitCode {
     let root = workspace_root();
-    let expected_ignored = ["docs", "docs/PROGRESS.md"];
+    // Probe files under docs/, not the directory itself: git only matches
+    // directory ignore patterns for directories that exist, and a fresh
+    // checkout has no docs/ directory yet.
+    let expected_ignored = ["docs/PROGRESS.md", "docs/DECISIONS.md"];
     let must_not_ignore = ["sites/docs/astro.config.mjs"];
     let mut ok = true;
     for p in expected_ignored {
@@ -138,7 +141,7 @@ fn compat_harness(args: &[String]) -> ExitCode {
         .filter(|a| *a != "--canary")
         .collect();
     let versions: Vec<String> = if explicit.is_empty() {
-        ["0.1.3", "0.1.4", "0.2.0", "0.2.1"]
+        ["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0"]
             .iter()
             .map(|s| s.to_string())
             .collect()
@@ -329,23 +332,41 @@ fn encode_screenshot_png(raw_path: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Unique `cpui` versions in a project's `cargo tree` output.
+/// Unique `cpui` versions in a project's resolved dependency graph.
+///
+/// Read from `Cargo.lock` rather than parsing `cargo tree` text: the tree
+/// renderer's package format changes between Cargo releases, which once
+/// made this return an empty set and failed every compatibility leg.
 fn cpui_versions(dir: &Path) -> std::collections::BTreeSet<String> {
     let mut found = std::collections::BTreeSet::new();
-    let tree = Command::new("cargo")
-        .args(["tree", "--format", "{p}"])
-        .current_dir(dir)
-        .output();
-    if let Ok(out) = tree {
-        for line in String::from_utf8_lossy(&out.stdout).lines() {
-            let line = line.trim().trim_start_matches(['├', '└', '─', ' ']);
-            if let Some(rest) = line.strip_prefix("cpui v") {
-                let v: String = rest
-                    .chars()
-                    .take_while(|c| c.is_ascii_digit() || *c == '.')
-                    .collect();
-                found.insert(v);
+    let lock = match fs::read_to_string(dir.join("Cargo.lock")) {
+        Ok(text) => text,
+        Err(_) => return found,
+    };
+    // Lock entries are `[[package]]` blocks; find the one named "cpui".
+    let mut in_package = false;
+    let mut is_cpui = false;
+    for line in lock.lines() {
+        let line = line.trim();
+        match line {
+            "[[package]]" => {
+                in_package = true;
+                is_cpui = false;
             }
+            _ if line.starts_with('[') => {
+                in_package = false;
+                is_cpui = false;
+            }
+            _ if in_package && line == "name = \"cpui\"" => is_cpui = true,
+            _ if in_package && is_cpui && line.starts_with("version = \"") => {
+                let v = line
+                    .trim_start_matches("version = \"")
+                    .trim_end_matches('"')
+                    .to_string();
+                found.insert(v);
+                is_cpui = false;
+            }
+            _ => {}
         }
     }
     found
@@ -361,18 +382,43 @@ const HELLO_BASELINE_BYTES: u64 = 8_499_840;
 /// (10_000 basis points = 100%).
 const SIZE_BUDGET_BASIS_POINTS: i128 = 1_000;
 
+/// Ensure the reference project exists under `compat/.work/`, seeding it
+/// from the tracked sources in `compat/size-hello/` when missing (fresh
+/// checkouts have no `compat/.work/`). Returns the project directory.
+fn ensure_size_project(root: &Path) -> Result<PathBuf, String> {
+    let project = root.join("compat/.work/size-hello-0.2.1");
+    if project.join("Cargo.toml").exists() {
+        return Ok(project);
+    }
+    let source = root.join("compat/size-hello");
+    let src_dir = project.join("src");
+    fs::create_dir_all(&src_dir).map_err(|e| format!("create {}: {e}", src_dir.display()))?;
+    fs::copy(source.join("Cargo.toml"), project.join("Cargo.toml"))
+        .map_err(|e| format!("copy size reference manifest: {e}"))?;
+    fs::copy(source.join("src/main.rs"), src_dir.join("main.rs"))
+        .map_err(|e| format!("copy size reference source: {e}"))?;
+    Ok(project)
+}
+
 /// Report the size of a release binary against the hello-example
 /// baseline. Usage: `cargo xtask size [path-to-binary]`. Without an
-/// argument, the reference project under `compat/.work/size-hello-0.2.1`
-/// is built if its binary is missing.
+/// argument, the reference project (tracked sources in
+/// `compat/size-hello/`, built under `compat/.work/size-hello-0.2.1`) is
+/// built if its binary is missing.
 fn size_check(args: &[String]) -> ExitCode {
     let root = workspace_root();
-    let project = root.join("compat/.work/size-hello-0.2.1");
+    let project = match ensure_size_project(&root) {
+        Ok(project) => project,
+        Err(e) => {
+            eprintln!("size: FAIL {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let binary = match args.first() {
         Some(path) => PathBuf::from(path),
         None => project.join("target/release/size-hello"),
     };
-    if args.is_empty() && !binary.exists() && project.join("Cargo.toml").exists() {
+    if args.is_empty() && !binary.exists() {
         println!("size: building reference hello example ...");
         let build = Command::new("cargo")
             .args(["build", "--release"])
@@ -990,5 +1036,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn ensure_size_project_seeds_from_tracked_sources() {
+        let root = env::temp_dir().join(format!("leaf-xtask-size-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("compat/size-hello/src");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(root.join("compat/size-hello/Cargo.toml"), "[package]\n").unwrap();
+        fs::write(source.join("main.rs"), "fn main() {}\n").unwrap();
+
+        let project = ensure_size_project(&root).unwrap();
+        assert!(project.join("Cargo.toml").exists());
+        assert!(project.join("src/main.rs").exists());
+        // A second call reuses the seeded project instead of failing.
+        let again = ensure_size_project(&root).unwrap();
+        assert_eq!(project, again);
+        let _ = fs::remove_dir_all(&root);
     }
 }

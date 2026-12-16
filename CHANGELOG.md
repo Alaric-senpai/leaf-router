@@ -6,11 +6,16 @@ entries that break compatibility start with `**Breaking**`.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 ### Added
 
 - Repository foundation: a workspace with four crates (`leaf-router`,`leaf-router-cpui`, `leaf-router-build`, `cargo-leaf`), `cargo xtask`
   helpers, verified CPUI capability and version tables under `compat/`,
   CI workflows, and the documentation site under `sites/docs/`.
+- Branch-based release workflow: development lands on `dev`, and
+  merging `dev` into `main` publishes all four crates to crates.io
+  and creates a GitHub release.
 - Core crate (`leaf-router`): `Location` with strict path
   normalization and percent-decoding, `SearchParams`, `History`, queued
   `Nav` intents, `Router` with guard application (max 8 redirect hops),
@@ -97,6 +102,11 @@ entries that break compatibility start with `**Breaking**`.
   take `nav: &Nav` instead of `&mut Nav`, `Router::apply` takes `&Nav`,
   and application wiring simplifies to `Rc::new(Nav::new())` passed
   directly to `render` and `apply`.
+- The `cargo xtask compat` harness now reads resolved CPUI versions
+  from `Cargo.lock` instead of parsing `cargo tree` text output, whose
+  package format varies between Cargo releases (a failed parse had
+  failed every compatibility leg). CPUI 0.3.0 is now part of the
+  tested matrix; the adapter type-checks against it unchanged.
 
 ### Changed
 

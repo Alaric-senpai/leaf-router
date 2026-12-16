@@ -71,7 +71,7 @@ impl<R: Route> WindowRouters<R> {
     }
 
     /// Consumes a queued new-window request (for example from a
-    /// [`Link`](crate::Link) with `.new_window()`) and opens it.
+    /// [`crate::Link`] with `.new_window()`) and opens it.
     /// Returns `true` when a request was consumed.
     pub fn open_queued(&mut self, ui: &mut Ui<'_>, nav: &Nav) -> bool {
         match nav.take_new_window_location() {
