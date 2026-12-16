@@ -98,6 +98,7 @@ export default defineConfig({
 						{ label: 'FAQ / Troubleshooting', slug: 'project/faq' },
 						{ label: 'Contributing', slug: 'project/contributing' },
 						{ label: 'Unofficial-project notice', slug: 'project/unofficial-notice' },
+						{ label: 'License', slug: 'project/license' },
 					],
 				},
 			],
