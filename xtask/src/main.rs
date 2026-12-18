@@ -147,7 +147,7 @@ fn compat_harness(args: &[String]) -> ExitCode {
         .filter(|a| *a != "--canary")
         .collect();
     let versions: Vec<String> = if explicit.is_empty() {
-        ["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0"]
+        ["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0", "0.4.0"]
             .iter()
             .map(|s| s.to_string())
             .collect()

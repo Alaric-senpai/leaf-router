@@ -6,6 +6,11 @@ entries that break compatibility start with `**Breaking**`.
 
 ## [Unreleased]
 
+### Added
+
+- CPUI 0.4.0 added to the compatibility matrix; the adapter type-checks
+  against it unchanged.
+
 ### Changed
 
 - Releases are now triggered by pushing a `v<version>` tag for a commit
