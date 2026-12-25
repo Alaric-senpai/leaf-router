@@ -1,7 +1,7 @@
 name: Compat
 
 # Runs the compat harness against every CPUI version in compat/versions.toml
-# (0.1.3 floor, 0.1.4, 0.2.0, 0.2.1, 0.3.0, 0.4.0). The daily canary separately
+# (0.1.3 floor through the newest published release). The daily canary separately
 # tests the newest published CPUI release.
 
 on:

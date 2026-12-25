@@ -43,7 +43,7 @@ disagree, that is treated as a bug.
 ## The harness proves it
 
 `cargo xtask compat` generates a throwaway project per CPUI version —
-0.1.3, 0.1.4, 0.2.0, 0.2.1, 0.3.0, 0.4.0 — that depends on the local adapter and pins
+0.1.3 through the newest published release (currently 0.4.3) — that depends on the local adapter and pins
 CPUI precisely, type-checks it, and asserts that **exactly one** CPUI
 version appears in the dependency graph (a duplicate would mean the
 adapter and the app linked different CPUI copies, which fails loudly instead).

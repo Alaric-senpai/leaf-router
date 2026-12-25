@@ -137,7 +137,9 @@ fn docs_check() -> ExitCode {
 /// Versions exercised by the regular compatibility harness. The newest
 /// published CPUI version must also be added here once the canary has
 /// proved it and the compatibility pages have been updated.
-const COMPAT_VERSIONS: &[&str] = &["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0", "0.4.0"];
+const COMPAT_VERSIONS: &[&str] = &[
+    "0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0", "0.4.0", "0.4.1", "0.4.2", "0.4.3",
+];
 
 /// Compatibility harness: for each CPUI version, generate a throwaway
 /// project under `compat/.work/hello-<v>` that depends on the local

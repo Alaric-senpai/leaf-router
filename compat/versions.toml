@@ -1,6 +1,6 @@
 # CPUI versions the compat harness tests (see compat/README.md).
-# Verified against crates.io 2026-12-18: 0.1.0-0.1.4, 0.2.0, 0.2.1, 0.3.0,
-# 0.4.0 exist.
+# Verified against crates.io 2026-12-25: 0.1.0-0.1.4, 0.2.0, 0.2.1, 0.3.0,
+# 0.4.0-0.4.3 exist.
 # Support promise (D-001): leaf-router-cpui works with every published CPUI
 # from 0.1.3 upward; the requirement is ">=0.1.3" with no upper bound.
 
@@ -31,8 +31,23 @@ note    = "newest published until 2026-12-17; Breaking: Ui::progress argument ty
 
 [[version]]
 cpui    = "0.4.0"
+role    = "previous"
+note    = "newest published until 2026-12-20; no breaking changes for the adapter"
+
+[[version]]
+cpui    = "0.4.1"
+role    = "previous"
+note    = "published 2026-12-20; no breaking changes for the adapter"
+
+[[version]]
+cpui    = "0.4.2"
+role    = "previous"
+note    = "published 2026-12-20; no breaking changes for the adapter"
+
+[[version]]
+cpui    = "0.4.3"
 role    = "newest"
-note    = "latest published (2026-12-17); no breaking changes for the adapter"
+note    = "latest published (2026-12-21); adapter type-checks against it unchanged"
 
 [[version]]
 cpui    = "git:dev"
