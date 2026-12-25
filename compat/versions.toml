@@ -37,5 +37,5 @@ note    = "latest published (2026-12-17); no breaking changes for the adapter"
 [[version]]
 cpui    = "git:dev"
 role    = "canary"
-note    = "CPUI dev branch; allowed to fail, opens an issue via canary.yml"
+note    = "CPUI dev branch; allowed to fail; the daily canary additionally tests the newest published release"
 allowed_to_fail = true

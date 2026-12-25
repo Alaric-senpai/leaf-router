@@ -16,19 +16,21 @@ throwaway projects**.
 ## How it runs (`cargo xtask compat`)
 
 For every version in `versions.toml` (except `git:dev`, which is
-allowed-to-fail):
+allowed-to-fail), the harness:
 
-1. Generate a throwaway project under `.work/<version>/` that depends on the
+1. Generates a throwaway project under `.work/<version>/` that depends on the
    local router crates by path and pins `cpui` precisely
-   (`cargo update -p cpui --precise <v>` or an `=<v>` requirement).
-2. Build the example apps against that `cpui`.
-3. Run the integration tests against it.
-4. Assert via `cargo tree -d` that exactly one `cpui` is in the graph.
-5. Run the per-capability probes: each capability test records whether the
-   real CPUI method or the fallback was used and compares it with
-   `capabilities.toml`. A mismatch fails (the table is wrong).
+   (`cargo generate-lockfile`, then `cargo update -p cpui@<other> --precise <v>`
+   when the adapter's open-ended requirement initially resolves a second copy).
+2. Runs `cargo check` against that exact CPUI version.
+3. Reads the resolved `cpui` versions from `Cargo.lock` and asserts exactly one.
 
 Also run with `-Z minimal-versions` on nightly as a separate job.
+
+The daily canary workflow (`canary.yml`) detects the newest published CPUI
+version through `cargo xtask canary latest`, runs that exact version through
+the same harness, and creates or updates a `Canary: CPUI <version>`
+compatibility-failure issue when it does not pass.
 
 Support policy: `leaf-router-cpui` declares `cpui = ">=0.1.3"` with no upper
 bound (D-001). All CPUI calls go through

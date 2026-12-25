@@ -1,8 +1,8 @@
 name: Compat
 
 # Runs the compat harness against every CPUI version in compat/versions.toml
-# (0.1.3 floor, 0.1.4, 0.2.0, 0.2.1). Currently a skeleton: the harness itself
-# is implemented by `cargo xtask compat` in a later Phase 0/1 step.
+# (0.1.3 floor, 0.1.4, 0.2.0, 0.2.1, 0.3.0, 0.4.0). The daily canary separately
+# tests the newest published CPUI release.
 
 on:
   pull_request:

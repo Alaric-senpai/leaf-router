@@ -14,13 +14,14 @@ fn main() -> ExitCode {
         Some("docs-api") => docs_api(&args[1..]),
         Some("rename") => rename_project(&args[1..]),
         Some("compat") => compat_harness(&args[1..]),
+        Some("canary") => canary(&args[1..]),
         Some("size") => size_check(&args[1..]),
         Some("release-check") => release_check(&args[1..]),
         Some("docs-snippets") => docs_snippets(&args[1..]),
         Some("screenshots") => screenshots(),
         _ => {
             eprintln!(
-                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|docs-api|rename|compat|size|release-check|docs-snippets|screenshots>"
+                "usage: cargo xtask <ai-docs-init|docs-check|docs-lint|docs-api|rename|compat|canary|size|release-check|docs-snippets|screenshots>"
             );
             ExitCode::from(2)
         }
@@ -133,12 +134,17 @@ fn docs_check() -> ExitCode {
     }
 }
 
+/// Versions exercised by the regular compatibility harness. The newest
+/// published CPUI version must also be added here once the canary has
+/// proved it and the compatibility pages have been updated.
+const COMPAT_VERSIONS: &[&str] = &["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0", "0.4.0"];
+
 /// Compatibility harness: for each CPUI version, generate a throwaway
 /// project under `compat/.work/hello-<v>` that depends on the local
 /// `leaf-router-cpui` and pins `cpui` precisely, then `cargo check` it
 /// and assert exactly one `cpui` version is in the tree.
-/// Usage: `cargo xtask compat [0.1.3 ...]` (`--canary` is accepted;
-/// `git:dev` is exercised by the canary workflow, not here).
+/// Usage: `cargo xtask compat [0.1.3 ...]` (`--canary` is accepted for
+/// compatibility; use `cargo xtask canary` for newest-version checks).
 fn compat_harness(args: &[String]) -> ExitCode {
     let root = workspace_root();
     let explicit: Vec<&str> = args
@@ -147,10 +153,7 @@ fn compat_harness(args: &[String]) -> ExitCode {
         .filter(|a| *a != "--canary")
         .collect();
     let versions: Vec<String> = if explicit.is_empty() {
-        ["0.1.3", "0.1.4", "0.2.0", "0.2.1", "0.3.0", "0.4.0"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect()
+        COMPAT_VERSIONS.iter().map(|s| s.to_string()).collect()
     } else {
         explicit.iter().map(|s| s.to_string()).collect()
     };
@@ -247,6 +250,160 @@ fn compat_harness(args: &[String]) -> ExitCode {
         eprintln!("compat: FAIL");
         ExitCode::FAILURE
     }
+}
+
+/// Detects and tests the newest published CPUI version.
+///
+/// The canary workflow calls `cargo xtask canary latest` to write the
+/// newest crates.io version to `$GITHUB_OUTPUT`, then this command is
+/// run with that exact version. Keeping the index lookup in xtask makes
+/// the workflow's reporting step independent of crates.io JSON details.
+fn canary(args: &[String]) -> ExitCode {
+    match args.first().map(String::as_str) {
+        Some("latest") => canary_latest(),
+        Some(version) if is_release_version(version) => compat_harness(&[version.to_string()]),
+        _ => {
+            eprintln!("usage: cargo xtask canary <latest|<version>>");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn canary_latest() -> ExitCode {
+    let root = workspace_root();
+    let tracked = match tracked_cpui_versions(&root) {
+        Ok(versions) => versions,
+        Err(message) => {
+            eprintln!("canary: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if tracked.is_empty() {
+        eprintln!("canary: no numeric CPUI versions found in compat/versions.toml");
+        return ExitCode::FAILURE;
+    }
+    let latest = match latest_published_cpui_version() {
+        Ok(version) => version,
+        Err(message) => {
+            eprintln!("canary: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let newest_tracked = tracked
+        .iter()
+        .max_by(|a, b| compare_versions(a, b))
+        .expect("tracked versions checked non-empty")
+        .clone();
+    if let Ok(path) = env::var("GITHUB_OUTPUT") {
+        if let Err(message) =
+            fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .and_then(|mut file| {
+                    use std::io::Write;
+                    writeln!(file, "version={latest}")
+                        .and_then(|()| writeln!(file, "tracked={newest_tracked}"))
+                        .and_then(|()| {
+                            writeln!(
+                                file,
+                                "uncovered={}",
+                                compare_versions(&latest, &newest_tracked)
+                                    == std::cmp::Ordering::Greater
+                            )
+                        })
+                })
+        {
+            eprintln!("canary: writing GITHUB_OUTPUT: {message}");
+            return ExitCode::FAILURE;
+        }
+    }
+    println!("canary: latest published CPUI is {latest}");
+    println!("canary: newest tracked version is {newest_tracked}");
+    if compare_versions(&latest, &newest_tracked) == std::cmp::Ordering::Greater {
+        println!("canary: {latest} is not covered by the regular matrix yet");
+    } else {
+        println!("canary: {latest} is already covered by the regular matrix");
+    }
+    ExitCode::SUCCESS
+}
+
+fn latest_published_cpui_version() -> Result<String, String> {
+    let output = Command::new("cargo")
+        .args(["search", "cpui", "--limit", "1"])
+        .output()
+        .map_err(|e| format!("running cargo search: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "cargo search failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let version = parse_search_version(&text).ok_or_else(|| {
+        format!("could not parse the cpui version from cargo search output: {text:?}")
+    })?;
+    if !is_release_version(&version) {
+        return Err(format!(
+            "cargo search returned an invalid cpui version: {version}"
+        ));
+    }
+    Ok(version)
+}
+
+fn parse_search_version(text: &str) -> Option<String> {
+    let line = text.lines().find(|line| {
+        let mut parts = line.split_whitespace();
+        parts.next().map(|name| name.trim_matches('"')) == Some("cpui")
+            && parts.next().is_some_and(|v| v.starts_with(['=', '"']))
+    })?;
+    let version = line
+        .split('=')
+        .nth(1)?
+        .trim()
+        .trim_matches('"')
+        .split_whitespace()
+        .next()?;
+    let version = version.trim_end_matches(|c: char| !(c.is_ascii_digit() || c == '.'));
+    is_release_version(version).then(|| version.to_string())
+}
+
+fn tracked_cpui_versions(root: &Path) -> Result<Vec<String>, String> {
+    let path = root.join("compat/versions.toml");
+    let text = fs::read_to_string(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    let mut versions = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(value) = trimmed.strip_prefix("cpui") {
+            let value = value.trim_start().strip_prefix('=').unwrap_or(value).trim();
+            let value = value.trim_matches('"');
+            if is_release_version(value) {
+                versions.push(value.to_string());
+            }
+        }
+    }
+    versions.sort_by(|a, b| compare_versions(a, b));
+    versions.dedup();
+    Ok(versions)
+}
+
+fn is_release_version(version: &str) -> bool {
+    let parts: Vec<&str> = version.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part.chars().all(|c| c.is_ascii_digit())
+                && (part.len() == 1 || !part.starts_with('0'))
+        })
+}
+
+fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
+    let parse = |value: &str| {
+        value
+            .split('.')
+            .map(|part| part.parse::<u64>().unwrap_or(0))
+            .collect::<Vec<_>>()
+    };
+    parse(left).cmp(&parse(right))
 }
 
 /// Renders documentation screenshots from the hello example.
@@ -1424,6 +1581,34 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn canary_version_parsing_and_ordering() {
+        assert_eq!(
+            parse_search_version("cpui = \"0.4.0\" # A cross-platform UI library\n"),
+            Some("0.4.0".to_string())
+        );
+        assert_eq!(parse_search_version("other = \"9.9.9\"\n"), None);
+        assert!(is_release_version("0.10.12"));
+        assert!(!is_release_version("0.10"));
+        assert!(!is_release_version("0.10.0-beta.1"));
+        assert_eq!(
+            compare_versions("0.10.0", "0.9.9"),
+            std::cmp::Ordering::Greater
+        );
+
+        let root =
+            std::env::temp_dir().join(format!("leaf-router-canary-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        write(
+            &root,
+            "compat/versions.toml",
+            "cpui = \"0.9.9\"\ncpui = \"0.10.0\"\ncpui = \"git:dev\"\n",
+        );
+        let versions = tracked_cpui_versions(&root).unwrap();
+        assert_eq!(versions, ["0.9.9", "0.10.0"]);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

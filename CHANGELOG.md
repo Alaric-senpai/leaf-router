@@ -8,6 +8,10 @@ entries that break compatibility start with `**Breaking**`.
 
 ### Added
 
+- Automated CPUI canary: the daily workflow detects the newest published
+  CPUI release, tests that exact version, and creates or updates a
+  version-specific issue when the check fails.
+
 - CPUI 0.4.0 added to the compatibility matrix; the adapter type-checks
   against it unchanged.
 
