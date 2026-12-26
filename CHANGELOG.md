@@ -16,6 +16,8 @@ entries that break compatibility start with `**Breaking**`.
 - Documentation machine-readability: the site build now generates
   `llms.txt` (page index) and `llms-full.txt` (full text) at the site
   root.
+- A redesigned `README.md` with the tutorial-app screenshot, route-tree
+  diagram, and a five-minute quick start.
 
 - CPUI 0.4.0 added to the compatibility matrix; the adapter type-checks
   against it unchanged.
@@ -25,6 +27,11 @@ entries that break compatibility start with `**Breaking**`.
 - Releases are now triggered by pushing a `v<version>` tag for a commit
   on `main` instead of by merging into `main`, so documentation-only
   changes merge without starting a release.
+
+### Added
+
+- A redesigned `README.md` with the tutorial-app screenshot, route-tree
+  diagram, and a five-minute quick start.
 
 ## [0.1.0] - 2026-12-12
 
