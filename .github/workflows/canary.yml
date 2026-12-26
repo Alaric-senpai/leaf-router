@@ -1,7 +1,10 @@
 name: Canary
 
-# Daily check against the newest published CPUI and the CPUI dev branch.
-# Opens an issue on failure or when a new CPUI release is detected.
+# Daily check of the newest published CPUI release. The workflow
+# asks crates.io for the current version through `cargo xtask canary`,
+# tests exactly that version, and creates or updates one issue per
+# failing CPUI version. It runs on main so the result reflects the
+# released code, and also supports manual dispatch.
 
 on:
   schedule:
@@ -12,17 +15,83 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
 jobs:
   canary:
-    name: canary (latest crates.io + git:dev)
+    name: canary (latest crates.io)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+      tracked: ${{ steps.latest.outputs.tracked }}
+      uncovered: ${{ steps.latest.outputs.uncovered }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo xtask compat --canary
-      - name: Open issue on failure
-        if: failure()
+      - name: Find the latest published CPUI version
+        id: latest
         run: |
-          gh issue create --title "Canary: CPUI compat failure" --body "The daily canary against the newest CPUI / git:dev failed. See the workflow run logs."
-        env:
-          GH_TOKEN: ${{ github.token }}
+          for attempt in 1 2 3; do
+            if cargo xtask canary latest; then
+              exit 0
+            fi
+            echo "Version lookup failed (attempt $attempt of 3)."
+            sleep $((attempt * 5))
+          done
+          exit 1
+      - name: Test the latest published CPUI version
+        id: test
+        run: cargo xtask canary "${{ steps.latest.outputs.version }}"
+
+  report:
+    name: report a failing CPUI version
+    needs: canary
+    if: failure() && needs.canary.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CPUI_VERSION: ${{ needs.canary.outputs.version }}
+      TRACKED_VERSION: ${{ needs.canary.outputs.tracked }}
+      UNCOVERED: ${{ needs.canary.outputs.uncovered }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Create or update the version-specific issue
+        run: |
+          title="Canary: CPUI $CPUI_VERSION compatibility failure"
+          label="compatibility"
+          if gh label view "$label" >/dev/null 2>&1; then
+            label_args=(--label "$label")
+          else
+            label_args=()
+          fi
+
+          body=$(cat <<EOF
+          The daily compatibility canary failed for CPUI **$CPUI_VERSION**.
+
+          - Workflow run: $RUN_URL
+          - Newest version in the regular matrix: $TRACKED_VERSION
+          - Covered by the regular matrix: $([ "$UNCOVERED" = "true" ] && echo "no" || echo "yes")
+
+          Reproduce locally:
+
+          \`\`\`bash
+          cargo xtask canary $CPUI_VERSION
+          \`\`\`
+
+          Please update \`crates/leaf-router-cpui/src/compat.rs\` (and
+          \`compat/capabilities.toml\` when a capability floor changes), then
+          add CPUI $CPUI_VERSION to \`compat/versions.toml\`, the harness
+          matrix, and the compatibility docs. The next successful canary
+          for this version should be recorded here before closing.
+          EOF
+          )
+
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+            echo "Updated #$existing for $title"
+          else
+            gh issue create --title "$title" "${label_args[@]}" --body "$body"
+          fi

@@ -43,17 +43,20 @@ disagree, that is treated as a bug.
 ## The harness proves it
 
 `cargo xtask compat` generates a throwaway project per CPUI version —
-0.1.3, 0.1.4, 0.2.0, 0.2.1, 0.3.0, 0.4.0 — that depends on the local adapter and pins
+0.1.3 through the newest published release (currently 0.4.3) — that depends on the local adapter and pins
 CPUI precisely, type-checks it, and asserts that **exactly one** CPUI
 version appears in the dependency graph (a duplicate would mean the
 adapter and the app linked different CPUI copies, which fails loudly instead).
 
 ## The canary watches upstream
 
-A scheduled workflow runs daily against the newest published CPUI and the
-CPUI development branch (`git:dev`, allowed to fail). When the run fails,
-it opens an issue so the adapter can be updated promptly. Compatibility
-fixes ship as patch releases of `leaf-router-cpui`.
+A scheduled workflow runs daily from `main`. It asks crates.io for the
+newest published CPUI version, runs the compatibility harness against exactly
+that version, and reports the result without waiting for the version to be
+added to the regular matrix first. If the check fails, it opens one issue for
+that CPUI version (repeating failures update the same issue with the new run
+link) so the adapter can be updated promptly. Compatibility fixes ship as patch
+releases of `leaf-router-cpui`.
 
 ## Reporting a break
 

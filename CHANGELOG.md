@@ -8,6 +8,15 @@ entries that break compatibility start with `**Breaking**`.
 
 ### Added
 
+- Automated CPUI canary: the daily workflow detects the newest published
+  CPUI release, tests that exact version, and creates or updates a
+  version-specific issue when the check fails.
+- CPUI 0.4.1, 0.4.2, and 0.4.3 added to the compatibility matrix; the
+  adapter type-checks against 0.4.3 unchanged.
+- Documentation machine-readability: the site build now generates
+  `llms.txt` (page index) and `llms-full.txt` (full text) at the site
+  root.
+
 - CPUI 0.4.0 added to the compatibility matrix; the adapter type-checks
   against it unchanged.
 
